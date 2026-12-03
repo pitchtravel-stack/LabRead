@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.2 (prototype) · 3 ธ.ค. 2569';
+const VERSION = 'v0.1.3 (prototype) · 3 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -302,7 +302,7 @@ const MEDCLS = [
   ['ins', 'Insulin', /insulin|\bnph\b|mixtard|actrapid|lantus|glargine|\bri\b/i, 'dm'],
   ['met', 'Metformin', /\bmfm\b|metformin|glucophage/i, 'dm'],
   ['su', 'SU', /glipizide|glibenclamide|gliclazide|glimepiride|\bgli[bp]\b/i, 'dm'],
-  ['tzd', 'TZD', /pioglitazone|\bpio\b/i, 'dm'],
+  ['tzd', 'TZD', /pioglita|\bpio\b/i, 'dm'],
   ['dpp4', 'DPP-4i', /gliptin/i, 'dm'],
   ['sglt2', 'SGLT2i', /gliflozin/i, 'dm'],
   ['aga', 'Acarbose', /acarbose/i, 'dm'],
@@ -333,31 +333,35 @@ function aoaOf(ws) {
 }
 const LABDEF = [ // key, label, regex (applied to sub-header or column name)
   ['a1c', 'HbA1c', /a1c/i], ['uma', 'UMA', /^uma|uacr|micro/i], ['egfr', 'eGFR', /egfr/i], ['cr', 'Cr', /^cr\b|^creat/i],
-  ['fbs', 'FBS', /^fbs|^fpg|^glu|^dtx/i], ['ldl', 'LDL', /ldl/i], ['hdl', 'HDL', /hdl/i], ['tc', 'TC', /^tc$|^chol/i], ['tg', 'TG', /^tg|trig/i],
-  ['ualb', 'U.alb', /u\.?\s*_?alb|urine_?\s*alb|^alb/i], ['usugar', 'U.sugar', /u\.?\s*_?sugar|urine_?\s*sugar|urine_?\s*glu/i], ['uric', 'Uric', /uric/i], ['k', 'K', /^k$|potass/i]
+  ['fbs', 'FBS', /^fbs|^fpg|^glu/i], ['ldl', 'LDL', /ldl/i], ['hdl', 'HDL', /hdl/i], ['tc', 'TC', /^tc$|^chol/i], ['tg', 'TG', /^tg|^tri/i],
+  ['ualb', 'U.alb', /u\.?\s*_?alb|urine_?\s*alb|^alb/i], ['usugar', 'U.sugar', /u\.?\s*_?su|urine_?\s*sugar|urine_?\s*glu/i], ['uric', 'Uric', /uric/i], ['k', 'K', /^k$|potass/i]
 ];
 const LABNAME = Object.fromEntries(LABDEF.map(l => [l[0], l[1]]));
 function mapRpstCols(top, sub) {
-  const m = {}; const set = (k, c) => { if (m[k] == null) m[k] = c; };
+  const m = {bp1s: []}; const set = (k, c) => { if (m[k] == null) m[k] = c; };
   for (let c = 0; c < top.length; c++) {
-    const t = str(top[c]), s = str(sub[c]);
+    const t = str(top[c]), s = str(sub[c]), L = t || s;
     if (/ลำดับ/.test(t)) set('seq', c);
     else if (/^\s*hn/i.test(t)) set('hn', c);
     else if (/id\s*code|เลขบัตร|cid|เลขประจำตัว/i.test(t)) set('cid', c);
     else if (/ชื่อ/.test(t)) set('name', c);
-    else if (/อายุ/.test(t)) set('age', c);
-    else if (/^bw|น้ำหนัก|^นน/i.test(t)) set('bw', c);
-    else if (/^สส|ส่วนสูง|^height/i.test(t)) set('ht', c);
-    else if (/เอว/.test(t)) set('waist', c);
-    else if (/bp.*1|ความดัน.*1/i.test(t)) set('bp1', c);
+    else if (/^หมู่|^ม\.$/.test(t)) set('moo', c);
+    else if (/อายุ/.test(L)) set('age', c);
+    else if (/^bw|น้ำหนัก|^นน|^weight/i.test(L)) set('bw', c);
+    else if (/^สส|ส่วนสูง|^สูง|^height|^ht\.?$/i.test(L)) set('ht', c);
+    else if (/เอว|waist/i.test(L)) set('waist', c);
+    else if (/แพทย์|วินิ/.test(L)) set('doc', c);
+    else if (/แพ้ยา|allerg/i.test(L)) set('allergy', c);
     else if (/bp.*2|ความดัน.*2/i.test(t)) { if (/rt|ขวา/i.test(s)) set('bp2r', c); else if (/lt|ซ้าย/i.test(s)) set('bp2l', c); else set('bp2r', c); }
-    else if (/pulse|ชีพจร|^pr$/i.test(t)) set('pulse', c);
-    else if (/การรักษา|^\s*ยา|treatment|medic/i.test(t) || (!t && /การรักษา|^\s*ยา/.test(s))) set('meds', c);
-    else if (/แอลกอฮอล์|สุรา|alcohol/i.test(t)) set('alc', c);
-    else if (/บุหรี่|smok/i.test(t)) set('smoke', c);
-    else if (/แพทย์|วินิ/.test(t)) set('doc', c);
-    else { const lbl = s || t; for (const [k, , re] of LABDEF) if (re.test(lbl)) { set('lab_' + k, c); break; } }
+    else if (/^bp|ความดัน/i.test(t)) m.bp1s.push(c);
+    else if (/pulse|ชีพจร|^pr$/i.test(L)) set('pulse', c);
+    else if (/การรักษา|รายการยา|^\s*ยา|treatment|medic/i.test(L)) set('meds', c);
+    else if (/แอลกอฮอล์|สุรา|เหล้า|alcohol/i.test(L)) set('alc', c);
+    else if (/บุหรี่|smok/i.test(L)) set('smoke', c);
+    else if (/^dlp|ไขมัน/i.test(L)) set('dlp', c);
+    else { for (const [k, , re] of LABDEF) if (re.test(s || t)) { set('lab_' + k, c); break; } }
   }
+  if (m.bp1s.length) m.bp1 = m.bp1s[0];
   return m;
 }
 function findHeader(aoa, testA, testB, lim = 20) {
@@ -407,7 +411,8 @@ function parseRpstFile(fileRec) {
         bp1: [], bp2: [], pulse: [], meds: [], notes: [], address: '', star: false, alc: null, smoke: null, rpstLab: {}, dtx: [], docText: ''};
       for (let r = r0; r <= r1; r++) {
         if (r > r0) { const t = str(cell(r, 'name')); if (t && t !== '.') { if (!rec.address && /หมู่|ม\.|บ้านเลขที่|ต\.|^\d/.test(t)) rec.address = t; else rec.notes.push(t); } }
-        const b1 = cell(r, 'bp1'); if (isBP(b1)) rec.bp1.push(str(b1).replace(/\s/g, ''));
+        for (const bc of cm.bp1s) { const b1 = (aoa[r] || [])[bc]; if (isBP(b1)) rec.bp1.push(str(b1).replace(/\s/g, '')); }
+        if (r === r0) for (const v of (aoa[r] || [])) if (/^ไม่มา|^ไม่ได้เจาะ|^ไม่เจาะ/.test(str(v))) rec.notes.push(str(v));
         for (const k of ['bp2r', 'bp2l']) { const b = cell(r, k); if (isBP(b)) rec.bp2.push((k === 'bp2r' ? 'Rt ' : 'Lt ') + str(b).replace(/\s/g, '')); }
         const p = num(cell(r, 'pulse')); if (p) rec.pulse.push(p);
         const fb = num(cell(r, 'lab_fbs')); if (fb != null) rec.dtx.push(fb);
@@ -421,7 +426,10 @@ function parseRpstFile(fileRec) {
         const dt = str(cell(r, 'doc')); if (dt) rec.docText += (rec.docText ? '\n' : '') + dt;
       }
       const yes = v => { const s = str(v); return s ? !/^(-|ไม่|0|no|n|x)$/i.test(s) : null; };
-      rec.alc = yes(cell(r0, 'alc')); rec.smoke = yes(cell(r0, 'smoke'));
+      rec.alc = yes(cell(r0, 'alc')); rec.smoke = yes(cell(r0, 'smoke')); rec.dlp = yes(cell(r0, 'dlp'));
+      { const al = str(cell(r0, 'allergy')).replace(/^(-|ไม่มี|ปฏิเสธ|nkda|no)$/i, ''); if (al && /=/.test(al) && !/:/.test(al)) rec.notes.push(al); else rec.allergy = al; }
+      if (cm.moo != null && str(cell(r0, 'moo'))) rec.moo = str(cell(r0, 'moo'));
+      if (cm.name != null && /^\*+$/.test(str((aoa[r0] || [])[cm.name + 1]))) rec.star = true;
       for (const [k] of LABDEF) { const v = cell(r0, 'lab_' + k); if (str(v)) rec.rpstLab[k] = v; }
       out.recs.push(rec); sheetInfo.count++;
     });
@@ -479,7 +487,7 @@ function rebuild() {
       if (!p.bp1.length) p.bp1 = r.bp1; if (!p.bp2.length) p.bp2 = r.bp2; if (!p.pulse.length) p.pulse = r.pulse;
       for (const md of r.meds) if (!p.meds.some(x => x.replace(/\s/g, '').toLowerCase() === md.replace(/\s/g, '').toLowerCase())) p.meds.push(md);
       for (const n of r.notes) if (!p.notes.includes(n)) p.notes.push(n);
-      p.star = p.star || r.star; p.alc = p.alc || r.alc; p.smoke = p.smoke || r.smoke;
+      p.star = p.star || r.star; p.alc = p.alc || r.alc; p.smoke = p.smoke || r.smoke; p.dlp = p.dlp || r.dlp; if (r.allergy && !p.allergy) p.allergy = r.allergy; if (!p.moo && r.moo) p.moo = r.moo;
       Object.assign(p.rpstLab, r.rpstLab); if (r.dx === 'DM' || !p.dtx.length) p.dtx = r.dtx.length ? r.dtx : p.dtx;
     }
   }
@@ -610,6 +618,8 @@ function derive(p) {
   }
   if (Object.keys(p.disc).length) A.push(['inf', 'ค่า lab ในไฟล์ รพ.สต. ไม่ตรง HosXP: ' + Object.entries(p.disc).map(([k, a]) => `${LABNAME[k]} ${a}→${num(L[k])}`).join(', ') + ' (ใช้ค่า HosXP)']);
   for (const n of p.notes) if (/ไม่มา|ย้าย|เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
+  if (p.dlp && !p.dxs.includes('Dyslipidemia')) p.dxs.push('Dyslipidemia');
+  if (p.allergy) A.push(['red', 'แพ้ยา: ' + p.allergy]);
   p.cv = thaiCV(p, p.sbp);
   if (p.cv) { if (p.cv.pct >= 20) A.push(['amb', `Thai CV risk ≈ ${fmt(p.cv.pct, 1)}% (สูง ≥20%)`]); }
   p.st = st_;
@@ -786,14 +796,14 @@ function renderPatient() {
   $('#pview').innerHTML = `
   <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''}</div>
    <div class="sm mut">${p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : `<a href="#" onclick="setSex();return false">ระบุเพศ</a>`} · อายุ ${p.age ?? '–'} ปี · HN ${esc(p.hxHn || p.hn)}${p.hxHn && normHN(p.hxHn) !== normHN(p.hn) && p.hn ? ` (ไฟล์ รพ.สต.: ${esc(p.hn)})` : ''} · CID <span class="cid" title="คลิกเพื่อแสดง/ซ่อน" onclick="this.textContent=this.textContent.includes('x')?'${esc(cidShow(p.cid).includes('x') ? p.cid : cidShow(p.cid))}':'${esc(cidShow(p.cid))}'">${esc(cidShow(p.cid))}</span>
-   <br>${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะ ${esc(p.labDate)}` : ''}</div></div>
+   ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะ ${esc(p.labDate)}` : ''}</div></div>
    <div class="row"><button onclick="step(-1)" title="Alt+←">◀ ก่อนหน้า</button><button onclick="step(1)" title="Alt+→">ถัดไป ▶</button></div></div>
   <div class="cols3">
    <div class="card"><h3>สัญญาณชีพ & ร่างกาย</h3><div class="kv">
     <span class="mut">น้ำหนัก/ส่วนสูง</span><b>${p.bw ?? '–'} kg / ${p.ht ?? '–'} cm</b>
     <span class="mut">BMI</span><b class="${p.bmi >= 25 ? 'v-amb' : ''}">${fmt(p.bmi, 1)}</b>
     <span class="mut">รอบเอว</span><b>${p.waist ?? '–'} cm ${p.whtr ? `<span class="sm mut">(W/Ht ${fmt(p.whtr, 2)})</span>` : ''}</b>
-    <span class="mut">BP (visit 1)</span><b>${p.bp1.map(esc).join(' · ') || '–'}</b>
+    <span class="mut">BP</span><b>${p.bp1.map(esc).join(' · ') || '–'}</b>
     <span class="mut">BP เฉลี่ย</span><b class="v-${p.st.bp || 'x'}">${p.sbp ? fmt(p.sbp) + '/' + fmt(p.dbp) : '–'}</b>
     ${p.bp2.length ? `<span class="mut">BP visit 2</span><b>${p.bp2.map(esc).join(' · ')}</b>` : ''}
     <span class="mut">Pulse</span><b>${p.pulse.join(' · ') || '–'}</b>
