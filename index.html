@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.1 (prototype) · 3 ธ.ค. 2569';
+const VERSION = 'v0.1.2 (prototype) · 3 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -352,7 +352,7 @@ function mapRpstCols(top, sub) {
     else if (/bp.*1|ความดัน.*1/i.test(t)) set('bp1', c);
     else if (/bp.*2|ความดัน.*2/i.test(t)) { if (/rt|ขวา/i.test(s)) set('bp2r', c); else if (/lt|ซ้าย/i.test(s)) set('bp2l', c); else set('bp2r', c); }
     else if (/pulse|ชีพจร|^pr$/i.test(t)) set('pulse', c);
-    else if (/การรักษา|^ยา/.test(t)) set('meds', c);
+    else if (/การรักษา|^\s*ยา|treatment|medic/i.test(t) || (!t && /การรักษา|^\s*ยา/.test(s))) set('meds', c);
     else if (/แอลกอฮอล์|สุรา|alcohol/i.test(t)) set('alc', c);
     else if (/บุหรี่|smok/i.test(t)) set('smoke', c);
     else if (/แพทย์|วินิ/.test(t)) set('doc', c);
@@ -378,11 +378,22 @@ function parseRpstFile(fileRec) {
     }
     const maxc = Math.max(top.length, sub.length); while (top.length < maxc) top.push(null);
     const cm = mapRpstCols(top, sub);
+    const wmax = Math.max(maxc, ...aoa.map(r => (r || []).length));
+    // คอลัมน์ยา: ตรวจจากเนื้อหาจริง ถ้าหัวคอลัมน์ไม่ตรง/ว่าง
+    const drugScore = c => { let n = 0; for (let r = h + 1; r < aoa.length; r++) { const v = str((aoa[r] || [])[c]); if (v && looksDrug(v) && medClass(v).length) n++; } return n; };
+    const ov = ((S.colmap || {})[fileRec.id] || {})[sn] || {};
+    let medAuto = '';
+    if (ov.meds != null && ov.meds !== '') { cm.meds = +ov.meds; medAuto = 'manual'; }
+    else {
+      const cur = cm.meds != null ? drugScore(cm.meds) : 0;
+      let best = -1, bs = 0; for (let c = 0; c < wmax; c++) { if (c === cm.doc) continue; const sc = drugScore(c); if (sc > bs) { bs = sc; best = c; } }
+      if (bs >= 2 && bs > cur * 1.5) { cm.meds = best; medAuto = 'auto'; }
+    }
     const title = aoa.slice(0, h).map(r => (r || []).map(str).join(' ')).join(' ');
     const dx = /เบาหวาน|\bdm\b/i.test(sn) ? 'DM' : /ความดัน|\bht\b/i.test(sn) ? 'HT' : (/เบาหวาน/.test(title) ? 'DM' : 'HT');
     const unit = (title.match(/(?:โรงพยาบาลส่งเสริมสุขภาพตำบล|รพ\.สต\.)\s*([^\s]+)/) || [])[1] || '';
     const moo = (title.match(/หมู่ที่[.\s]*(\d+)/) || [])[1] || '';
-    const sheetInfo = {name: sn, dx, cols: cm, unit, moo, header: h, count: 0};
+    const sheetInfo = {name: sn, dx, cols: cm, unit, moo, header: h, count: 0, medAuto, nDrug: cm.meds != null ? drugScore(cm.meds) : 0, maxc: wmax};
     out.sheets.push(sheetInfo);
     const cell = (r, k) => cm[k] == null ? null : (aoa[r] || [])[cm[k]];
     const isStart = r => { const nm = str(cell(r, 'name')); if (!nm) return false; const cd = digits(cell(r, 'cid')); return cd.length >= 10 || (str(cell(r, 'hn')) && PREFIX.test(nm)); };
@@ -693,7 +704,7 @@ function renderImport() {
     <p class="sm mut">ใช้: อายุ น้ำหนัก ส่วนสูง เอว BP Pulse การรักษาปัจจุบัน แอลกอฮอล์ บุหรี่ · <b>ไม่ใช้ค่า lab</b> · เพิ่มได้หลายไฟล์ (หลาย รพ.สต./หลายหมู่)</p>
     <label class="drop ${S.files.length ? 'ok' : ''}" style="display:block;cursor:pointer">📄 เลือกไฟล์ .xlsx / .xls
      <input type="file" accept=".xlsx,.xls" multiple hidden onchange="addFiles(this.files,'rpst')"></label>
-    ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span></div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
+    ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span>${(i.sheets || []).filter(s => !s.skipped).map(s => `<div class="sm" style="margin-top:4px">${esc(s.name)} · คอลัมน์ยา: <select onchange="setMedCol('${f.id}','${esc(s.name)}',this.value)"><option value="">อัตโนมัติ${s.medAuto !== 'manual' && s.cols.meds != null ? ' (' + XLSX.utils.encode_col(s.cols.meds) + ')' : ''}</option>${Array.from({length: s.maxc}, (_, c) => `<option value="${c}" ${s.medAuto === 'manual' && s.cols.meds === c ? 'selected' : ''}>${XLSX.utils.encode_col(c)}</option>`).join('')}</select> <span class="${s.nDrug ? 'mut' : 'v-red'}">${s.cols.meds == null ? 'ไม่พบคอลัมน์ยา' : 'พบยา ' + s.nDrug + ' รายการ'}</span></div>`).join('')}</div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
    </div>
    <div class="card"><h3>2) ไฟล์ผล lab จาก HosXP</h3>
     <p class="sm mut">คอลัมน์ vstdate, hn, cid, ptname, FBS, LDL, Creatinine, eGFR, Urine_Albumin, Urine_Sugar, UMA, HbA1C, UricAcid · จับคู่ด้วย <b>CID</b> เป็นหลัก</p>
@@ -721,6 +732,7 @@ async function addFiles(fl, kind) {
   }
   rebuild(); markDirty(); renderImport(); renderNav(); toast('นำเข้าแล้ว — พบผู้ป่วย ' + D.list.length + ' ราย');
 }
+function setMedCol(fid, sn, v) { S.colmap = S.colmap || {}; S.colmap[fid] = S.colmap[fid] || {}; S.colmap[fid][sn] = {...(S.colmap[fid][sn] || {}), meds: v}; rebuild(); markDirty(); renderImport(); renderNav(); }
 function rmFile(arr, id) { if (!confirm('ลบไฟล์นี้ออกจากงาน? (ผลการอ่านของแพทย์ยังเก็บไว้)')) return; S[arr] = S[arr].filter(f => f.id !== id); rebuild(); markDirty(); renderImport(); renderNav(); }
 
 /* ---------------- page: read ---------------- */
