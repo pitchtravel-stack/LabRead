@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>อ่านผล Lab ประจำปี DM/HT — รพ.ร้องกวาง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#1c2a3a;--mut:#6a7a8c;--line:#dfe6ef;--pri:#1f5fae;--pri2:#e8f0fb;--red:#c62828;--redbg:#fdecec;--amb:#b26a00;--ambbg:#fff4e0;--grn:#2e7d32;--grnbg:#e8f5e9;--inf:#455a7a;--infbg:#eef2f7;--sb:#16365f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:'Sarabun',sans-serif;font-size:15px;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font-family:inherit;font-size:14px}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;color:var(--ink)}
+button:hover{border-color:var(--pri)}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+button.pri:hover{background:#174c8d}
+button.ghost{background:transparent;border-color:transparent;color:var(--pri)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #9cc0ee;border-color:var(--pri)}
+textarea{width:100%;resize:vertical}
+h1,h2,h3{margin:0 0 8px;font-weight:600}
+h2{font-size:20px}h3{font-size:16px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid{display:grid;gap:12px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--infbg);color:var(--inf);white-space:nowrap}
+.b-dm{background:#f3e8fd;color:#6a1b9a}.b-ht{background:#e3f2fd;color:#0d47a1}
+.b-red{background:var(--redbg);color:var(--red)}.b-amb{background:var(--ambbg);color:var(--amb)}.b-grn{background:var(--grnbg);color:var(--grn)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13px;background:#f8fafd}
+/* lock */
+#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#16365f,#1f5fae);z-index:50;padding:16px}
+#lock .card{width:min(440px,100%);padding:26px}
+#lock input{width:100%;margin:6px 0}
+/* layout */
+#app{display:flex;height:100%}
+#sb{width:230px;background:var(--sb);color:#dce7f5;display:flex;flex-direction:column;flex-shrink:0}
+#sb .logo{padding:16px;font-weight:700;font-size:16px;line-height:1.3;border-bottom:1px solid rgba(255,255,255,.12)}
+#sb .logo small{display:block;font-weight:400;font-size:12px;opacity:.75}
+#sb nav{flex:1;padding:8px}
+#sb nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;color:#dce7f5;padding:10px 12px;border-radius:8px;margin-bottom:2px;font-size:15px}
+#sb nav button:hover{background:rgba(255,255,255,.08)}
+#sb nav button.on{background:#fff;color:var(--sb);font-weight:600}
+#sb nav .cnt{margin-left:auto;font-size:12px;background:rgba(255,255,255,.18);padding:0 7px;border-radius:9px}
+#sb nav button.on .cnt{background:var(--pri2)}
+#sb .foot{padding:12px 16px;font-size:12px;opacity:.75;border-top:1px solid rgba(255,255,255,.12)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:10px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+header .ttl{font-weight:600;font-size:17px}
+#menuBtn{display:none}
+.page{display:none;flex:1;overflow:auto;padding:18px}
+.page.on{display:block}
+#pg-read.on{display:flex;padding:0;overflow:hidden}
+/* read */
+#plist{width:300px;border-right:1px solid var(--line);background:#fff;display:flex;flex-direction:column;flex-shrink:0}
+#plist .tools{padding:10px;border-bottom:1px solid var(--line);display:grid;gap:6px}
+#plist .tools input,#plist .tools select{width:100%;min-width:0}
+#plist .tools .row{flex-wrap:nowrap}#plist .tools .row select{flex:1}
+#plist .items{overflow:auto;flex:1}
+.pi{padding:8px 12px;border-bottom:1px solid #eef2f7;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px}
+.pi:hover{background:#f6f9fd}.pi.on{background:var(--pri2);border-left:3px solid var(--pri)}
+.pi .nm{font-weight:600}.pi .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:3px}
+.pi .done{color:var(--grn);font-weight:700}
+#pview{flex:1;overflow:auto;padding:16px 18px}
+.ph{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:10px}
+.ph .nm{font-size:21px;font-weight:700}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px}
+.kv b{font-weight:600}
+.lab td,.lab th{padding:4px 6px;font-size:14px}
+.v-red{color:var(--red);font-weight:700}.v-amb{color:var(--amb);font-weight:700}.v-grn{color:var(--grn);font-weight:600}
+.alert{padding:6px 10px;border-radius:8px;margin-bottom:5px;font-size:14px;display:flex;gap:8px}
+.alert.red{background:var(--redbg);color:#8e1c1c}.alert.amb{background:var(--ambbg);color:#7a4a00}.alert.inf{background:var(--infbg);color:#33465f}.alert.grn{background:var(--grnbg);color:#1d5a21}
+.chip{display:inline-block;border:1px dashed var(--pri);color:var(--pri);border-radius:999px;padding:1px 10px;font-size:13px;margin:2px;cursor:pointer;background:#fff}
+.chip:hover{background:var(--pri2)}
+.medt td{vertical-align:middle}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:4px 9px;border-right:1px solid var(--line);font-size:13px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--pri);color:#fff}
+.seg button.on.stop{background:var(--red)}
+.seg button.on.inc{background:#e65100}.seg button.on.dec{background:#00838f}
+.preview{white-space:pre-wrap;background:#fbfcfe;border:1px dashed #b9c9de;border-radius:8px;padding:8px 10px;font-size:14px;min-height:40px}
+.stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding-top:14px;padding-bottom:4px}
+.stat{padding:12px 14px}
+.stat .n{font-size:26px;font-weight:700;color:var(--pri)}
+.bar{height:8px;background:#e6edf6;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri)}
+.drop{border:2px dashed #a9c1e3;border-radius:12px;padding:18px;text-align:center;background:#f8fbff}
+.drop.ok{border-color:var(--grn);background:#f3fbf3}
+.cid{font-family:ui-monospace,monospace;font-size:13px;cursor:pointer}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+.toast{position:fixed;bottom:18px;right:18px;background:#1c2a3a;color:#fff;padding:10px 16px;border-radius:10px;z-index:60;opacity:0;transition:.25s;pointer-events:none}
+.toast.on{opacity:1}
+.sv{font-size:12px;color:var(--mut)}
+@media (max-width:1100px){.cols3{grid-template-columns:1fr 1fr}}
+@media (max-width:820px){
+ #sb{position:fixed;left:-240px;top:0;bottom:0;z-index:40;transition:.2s}
+ #sb.open{left:0;box-shadow:0 0 30px rgba(0,0,0,.3)}
+ #menuBtn{display:inline-block}
+ #pg-read.on{flex-direction:column;overflow:auto}
+ #plist{width:100%;max-height:45vh}
+ .cols3{grid-template-columns:1fr}
+}
+@media print{#sb,header,#plist,.stick{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ====== LOCK SCREEN ====== -->
+<div id="lock">
+ <div class="card">
+  <h2>🔒 ระบบอ่านผล Lab ประจำปี DM/HT</h2>
+  <p class="mut sm" style="margin-top:0">โรงพยาบาลร้องกวาง · ข้อมูลผู้ป่วยเก็บเข้ารหัสในเครื่องนี้เท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์</p>
+  <div id="lockNew" hidden>
+   <p class="sm">ยังไม่มีข้อมูลในเครื่องนี้ — ตั้งรหัสผ่านสำหรับเข้ารหัสข้อมูล (อย่างน้อย 8 ตัวอักษร)<br><b>ถ้าลืมรหัสผ่าน จะกู้ข้อมูลไม่ได้</b></p>
+   <input id="pw1" type="password" placeholder="ตั้งรหัสผ่าน" autocomplete="new-password">
+   <input id="pw2" type="password" placeholder="ยืนยันรหัสผ่าน" autocomplete="new-password">
+   <button class="pri" style="width:100%;margin-top:6px" onclick="createVault()">สร้างพื้นที่ทำงานที่เข้ารหัส</button>
+  </div>
+  <div id="lockOpen" hidden>
+   <p class="sm">ใส่รหัสผ่านเพื่อปลดล็อกงานที่บันทึกไว้</p>
+   <input id="pw" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" onkeydown="if(event.key==='Enter')unlock()">
+   <button class="pri" style="width:100%;margin-top:6px" onclick="unlock()">ปลดล็อก</button>
+   <p class="sm mut" style="margin-top:14px">ต้องการเริ่มใหม่? <a href="#" onclick="wipeAll();return false">ลบข้อมูลทั้งหมดในเครื่องนี้</a></p>
+  </div>
+  <p class="sm mut" style="margin:10px 0 0">หรือ <a href="#" onclick="$('#restoreFile').click();return false">กู้คืนจากไฟล์สำรอง (.rkvault)</a></p>
+  <input type="file" id="restoreFile" accept=".rkvault,.json" hidden onchange="restoreVault(this.files[0])">
+  <p id="lockMsg" class="sm" style="color:var(--red);min-height:18px"></p>
+  <p class="sm mut" id="verLock" style="margin:0"></p>
+ </div>
+</div>
+
+<!-- ====== APP ====== -->
+<div id="app" hidden>
+ <aside id="sb">
+  <div class="logo">🩺 อ่านผล Lab ปจป.<small>DM / HT · รพ.ร้องกวาง</small></div>
+  <nav id="nav"></nav>
+  <div class="foot"><span id="ver"></span><br>ประมวลผลในเบราว์เซอร์ · เข้ารหัส AES-256</div>
+ </aside>
+ <main>
+  <header>
+   <button id="menuBtn" onclick="$('#sb').classList.toggle('open')">☰</button>
+   <span class="ttl" id="pgTitle"></span>
+   <span style="flex:1"></span>
+   <span class="sv" id="saveState"></span>
+   <button onclick="lockNow()" title="ล็อกหน้าจอ (ข้อมูลถูกล้างออกจากหน่วยความจำ)">🔒 ล็อก</button>
+  </header>
+  <section class="page" id="pg-import"></section>
+  <section class="page" id="pg-read">
+   <div id="plist">
+    <div class="tools">
+     <input id="q" placeholder="ค้นหา ชื่อ / HN / เลขบัตร 4 ตัวท้าย" oninput="renderList()">
+     <div class="row">
+      <select id="fStatus" onchange="renderList()" style="flex:1">
+       <option value="all">ทั้งหมด</option><option value="pending">ยังไม่อ่าน</option><option value="done">อ่านแล้ว</option>
+       <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="rem">เข้าเกณฑ์ Remission</option><option value="change">มีปรับยา</option>
+      </select>
+      <select id="fDx" onchange="renderList()"><option value="">DM+HT</option><option value="DM">DM</option><option value="HT">HT</option></select>
+     </div>
+     <select id="fFile" onchange="renderList()"></select>
+     <div class="sm mut" id="listCount"></div>
+    </div>
+    <div class="items" id="items"></div>
+   </div>
+   <div id="pview"><div class="empty">เลือกผู้ป่วยจากรายการด้านซ้าย</div></div>
+  </section>
+  <section class="page" id="pg-rem"></section>
+  <section class="page" id="pg-dash"></section>
+  <section class="page" id="pg-export"></section>
+  <section class="page" id="pg-set"></section>
+ </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ระบบอ่านผล Lab ประจำปี DM/HT โดยแพทย์ — รพ.ร้องกวาง
+   - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
+   - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
+   ===================================================================== */
+const VERSION = 'v0.1.1 (prototype) · 3 ธ.ค. 2569';
+const IDLE_MIN = 15;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (m, ms = 2200) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms); };
+
+/* ---------------- defaults / state ---------------- */
+const DEF_SET = {
+  remAgeMin: 18, remAgeMax: 70, remA1cMax: 9.0, remBmiMin: 23, remMaxDrugs: 2, remEgfrMin: 30,
+  remDeprescribeA1c: 6.5, maskCid: true, reader: ''
+};
+let S = null;      // persisted: {files:[{id,name,b64}], hx:[{id,name,b64}], orders:{}, rem:{}, settings:{}}
+let D = null;      // derived (rebuilt from S)
+let KEY = null, SALT = null;
+let cur = null;    // current patient key
+let page = 'import';
+
+/* ---------------- crypto + storage ---------------- */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64e = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const b64d = s => { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+async function deriveKey(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, KEY, enc.encode(JSON.stringify(obj)));
+  return {v: 1, salt: b64e(SALT), iv: b64e(iv), ct: b64e(ct)};
+}
+async function openSealed(rec, pw) {
+  SALT = b64d(rec.salt); KEY = await deriveKey(pw, SALT);
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(rec.iv)}, KEY, b64d(rec.ct));
+  return JSON.parse(dec.decode(pt));
+}
+const IDB = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('rk-labread', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+  async del(k) { const db = await this.open(); return new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = () => res(); }); }
+};
+let saveTimer = null;
+function markDirty() { $('#saveState').textContent = 'กำลังบันทึก…'; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 600); }
+async function saveNow() {
+  if (!KEY || !S) return;
+  try { await IDB.set('vault', await seal(S)); $('#saveState').textContent = '✓ บันทึกแบบเข้ารหัสแล้ว ' + new Date().toLocaleTimeString('th-TH', {hour: '2-digit', minute: '2-digit'}); }
+  catch (e) { $('#saveState').textContent = '⚠ บันทึกไม่สำเร็จ'; console.error(e); }
+}
+async function bootLock() {
+  $('#verLock').textContent = VERSION;
+  const v = await IDB.get('vault').catch(() => null);
+  $('#lockNew').hidden = !!v; $('#lockOpen').hidden = !v;
+  $('#lock').style.display = 'flex'; $('#app').hidden = true;
+  setTimeout(() => (v ? $('#pw') : $('#pw1')).focus(), 50);
+}
+async function createVault() {
+  const a = $('#pw1').value, b = $('#pw2').value;
+  if (a.length < 8) return $('#lockMsg').textContent = 'รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร';
+  if (a !== b) return $('#lockMsg').textContent = 'รหัสผ่านทั้งสองช่องไม่ตรงกัน';
+  SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await deriveKey(a, SALT);
+  S = {files: [], hx: [], orders: {}, rem: {}, settings: {...DEF_SET}};
+  $('#pw1').value = $('#pw2').value = '';
+  await saveNow(); enterApp();
+}
+async function unlock() {
+  const pw = $('#pw').value; $('#lockMsg').textContent = 'กำลังถอดรหัส…';
+  try { S = await openSealed(await IDB.get('vault'), pw); S.settings = {...DEF_SET, ...(S.settings || {})}; $('#pw').value = ''; $('#lockMsg').textContent = ''; enterApp(); }
+  catch (e) { KEY = null; $('#lockMsg').textContent = 'รหัสผ่านไม่ถูกต้อง'; }
+}
+async function restoreVault(file) {
+  if (!file) return;
+  try {
+    const rec = JSON.parse(await file.text());
+    if (!rec.ct || !rec.salt) throw 0;
+    const pw = prompt('ใส่รหัสผ่านของไฟล์สำรองนี้'); if (!pw) return;
+    S = await openSealed(rec, pw); S.settings = {...DEF_SET, ...(S.settings || {})};
+    await saveNow(); enterApp(); toast('กู้คืนข้อมูลสำเร็จ');
+  } catch (e) { $('#lockMsg').textContent = 'กู้คืนไม่สำเร็จ: ไฟล์ไม่ถูกต้องหรือรหัสผ่านผิด'; }
+}
+async function backupVault() {
+  await saveNow(); const rec = await IDB.get('vault');
+  download(new Blob([JSON.stringify(rec)], {type: 'application/json'}), `labread_backup_${todayStr()}.rkvault`);
+  toast('ดาวน์โหลดไฟล์สำรอง (เข้ารหัส) แล้ว');
+}
+async function wipeAll() {
+  if (!confirm('ลบข้อมูลทั้งหมดในเครื่องนี้ถาวร? (ไฟล์ที่นำเข้า ผลการอ่าน และการตั้งค่า)')) return;
+  await IDB.del('vault'); KEY = null; S = null; D = null; location.reload();
+}
+async function lockNow() { await saveNow(); KEY = null; S = null; D = null; cur = null; $('#pview').innerHTML = ''; $('#items').innerHTML = ''; bootLock(); }
+let idleT = null;
+function bumpIdle() { clearTimeout(idleT); idleT = setTimeout(() => { if (KEY) { lockNow(); } }, IDLE_MIN * 60000); }
+['mousemove', 'keydown', 'click', 'touchstart'].forEach(e => document.addEventListener(e, bumpIdle, {passive: true}));
+
+/* ---------------- helpers ---------------- */
+const todayStr = () => { const d = new Date(); return `${d.getFullYear() + 543}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const str = v => v == null ? '' : (v instanceof Date ? v.toISOString().slice(0, 10) : String(v)).trim();
+function num(v) { if (v == null || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v).replace(/,/g, '').trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
+const digits = v => str(v).replace(/\D/g, '');
+const normHN = v => digits(v).replace(/^0+/, '');
+function cidValid(c) { if (!/^\d{13}$/.test(c)) return false; let s = 0; for (let i = 0; i < 12; i++) s += +c[i] * (13 - i); return (11 - s % 11) % 10 === +c[12]; }
+const PREFIX = /^(นางสาว|นาง|นาย|น\.ส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|(?:[ก-ฮ]{1,3}\.){1,4})\s*/;
+const bareName = n => str(n).replace(PREFIX, '').replace(/\s+/g, '');
+function sexOf(n) { n = str(n); if (/^(นาย|ด\.ช|เด็กชาย|mr\b)/i.test(n)) return 'M'; if (/^(นาง|น\.ส|ด\.ญ|เด็กหญิง|mrs|miss|ms)/i.test(n)) return 'F'; return null; }
+function qual(v) { const s = str(v).toLowerCase().replace(/\s/g, ''); if (!s) return null; if (/^(neg|negative|-|ลบ|n)$/.test(s)) return 'neg'; if (/^tr/.test(s)) return 'trace'; const m = s.match(/^\+?(\d)\+?$/); if (m) return m[1] + '+'; if (/^pos|positive|\+$/.test(s)) return 'pos'; return s; }
+const qPos = v => { const q = qual(v); return q && q !== 'neg'; };
+const isBP = v => /^\s*\d{2,3}\s*\/\s*\d{2,3}\s*$/.test(str(v));
+const fmt = (v, d = 0) => v == null || isNaN(v) ? '–' : Number(v).toFixed(d);
+
+/* ---------------- medicine knowledge ---------------- */
+const MEDCLS = [
+  ['ins', 'Insulin', /insulin|\bnph\b|mixtard|actrapid|lantus|glargine|\bri\b/i, 'dm'],
+  ['met', 'Metformin', /\bmfm\b|metformin|glucophage/i, 'dm'],
+  ['su', 'SU', /glipizide|glibenclamide|gliclazide|glimepiride|\bgli[bp]\b/i, 'dm'],
+  ['tzd', 'TZD', /pioglitazone|\bpio\b/i, 'dm'],
+  ['dpp4', 'DPP-4i', /gliptin/i, 'dm'],
+  ['sglt2', 'SGLT2i', /gliflozin/i, 'dm'],
+  ['aga', 'Acarbose', /acarbose/i, 'dm'],
+  ['acei', 'ACEi', /enaril|enalapril|lisinopril|captopril|ramipril|perindopril/i, 'ht'],
+  ['arb', 'ARB', /losa?r?tan|losatan|valsartan|telmisartan|irbesartan|candesartan/i, 'ht'],
+  ['ccb', 'CCB', /amlo|nifedipine|felodipine|manidipine|diltiazem|verapamil/i, 'ht'],
+  ['thz', 'Thiazide', /hctz|hydrochlorothiazide|indapamide|chlorthalidone/i, 'ht'],
+  ['bb', 'β-blocker', /atenolol|metoprolol|propranolol|carvedilol|bisoprolol/i, 'ht'],
+  ['loop', 'Loop', /furosemide|lasix/i, 'ht'],
+  ['mra', 'MRA', /spironolactone/i, 'ht'],
+  ['ab', 'α-blocker', /doxazosin|prazosin|terazosin/i, 'ht'],
+  ['hyd', 'Hydralazine', /hydralazine/i, 'ht'],
+  ['statin', 'Statin', /simvas|statin|atorva|rosuva|pravas/i, 'lip'],
+  ['fib', 'Fibrate', /gemfibrozil|fenofibrate/i, 'lip'],
+  ['asa', 'Antiplatelet', /\basa\b|aspirin|clopidogrel/i, 'cv'],
+  ['allo', 'Allopurinol', /allopurinol/i, 'other'],
+];
+const FORMULARY = ['Metformin (500) 1x2 pc', 'Metformin (500) 2x2 pc', 'Glipizide (5) 1x1 ac', 'Glipizide (5) 1x2 ac', 'Pioglitazone (30) 1x1', 'Enalapril (5) 1x2', 'Enalapril (20) 1x2', 'Losartan (50) 1x1', 'Losartan (50) 1x2', 'Amlodipine (5) 1x1', 'Amlodipine (10) 1x1', 'HCTZ (25) 1x1', 'Atenolol (50) 1x1', 'Simvastatin (20) 1 hs', 'Simvastatin (40) 1 hs', 'Atorvastatin (40) 1 hs', 'ASA (81) 1x1 pc', 'Allopurinol (100) 1x1'];
+function medClass(t) { const r = []; for (const [k, lab, re] of MEDCLS) if (re.test(t)) r.push(k); return r; }
+const MEDLBL = Object.fromEntries(MEDCLS.map(m => [m[0], m[1]]));
+const looksDrug = t => /^[A-Za-z]/.test(str(t).trim()) && !/^hn|^bp/i.test(str(t));
+
+/* ---------------- parsing: รพ.สต. form ---------------- */
+function aoaOf(ws) {
+  if (!ws['!ref']) return [];
+  const r = XLSX.utils.decode_range(ws['!ref']);
+  return XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null, blankrows: true, range: {s: {r: 0, c: 0}, e: r.e}});
+}
+const LABDEF = [ // key, label, regex (applied to sub-header or column name)
+  ['a1c', 'HbA1c', /a1c/i], ['uma', 'UMA', /^uma|uacr|micro/i], ['egfr', 'eGFR', /egfr/i], ['cr', 'Cr', /^cr\b|^creat/i],
+  ['fbs', 'FBS', /^fbs|^fpg|^glu|^dtx/i], ['ldl', 'LDL', /ldl/i], ['hdl', 'HDL', /hdl/i], ['tc', 'TC', /^tc$|^chol/i], ['tg', 'TG', /^tg|trig/i],
+  ['ualb', 'U.alb', /u\.?\s*_?alb|urine_?\s*alb|^alb/i], ['usugar', 'U.sugar', /u\.?\s*_?sugar|urine_?\s*sugar|urine_?\s*glu/i], ['uric', 'Uric', /uric/i], ['k', 'K', /^k$|potass/i]
+];
+const LABNAME = Object.fromEntries(LABDEF.map(l => [l[0], l[1]]));
+function mapRpstCols(top, sub) {
+  const m = {}; const set = (k, c) => { if (m[k] == null) m[k] = c; };
+  for (let c = 0; c < top.length; c++) {
+    const t = str(top[c]), s = str(sub[c]);
+    if (/ลำดับ/.test(t)) set('seq', c);
+    else if (/^\s*hn/i.test(t)) set('hn', c);
+    else if (/id\s*code|เลขบัตร|cid|เลขประจำตัว/i.test(t)) set('cid', c);
+    else if (/ชื่อ/.test(t)) set('name', c);
+    else if (/อายุ/.test(t)) set('age', c);
+    else if (/^bw|น้ำหนัก|^นน/i.test(t)) set('bw', c);
+    else if (/^สส|ส่วนสูง|^height/i.test(t)) set('ht', c);
+    else if (/เอว/.test(t)) set('waist', c);
+    else if (/bp.*1|ความดัน.*1/i.test(t)) set('bp1', c);
+    else if (/bp.*2|ความดัน.*2/i.test(t)) { if (/rt|ขวา/i.test(s)) set('bp2r', c); else if (/lt|ซ้าย/i.test(s)) set('bp2l', c); else set('bp2r', c); }
+    else if (/pulse|ชีพจร|^pr$/i.test(t)) set('pulse', c);
+    else if (/การรักษา|^ยา/.test(t)) set('meds', c);
+    else if (/แอลกอฮอล์|สุรา|alcohol/i.test(t)) set('alc', c);
+    else if (/บุหรี่|smok/i.test(t)) set('smoke', c);
+    else if (/แพทย์|วินิ/.test(t)) set('doc', c);
+    else { const lbl = s || t; for (const [k, , re] of LABDEF) if (re.test(lbl)) { set('lab_' + k, c); break; } }
+  }
+  return m;
+}
+function findHeader(aoa, testA, testB, lim = 20) {
+  for (let r = 0; r < Math.min(lim, aoa.length); r++) { const row = (aoa[r] || []).map(str); if (row.some(v => testA.test(v)) && row.some(v => testB.test(v))) return r; }
+  return -1;
+}
+function parseRpstFile(fileRec) {
+  const wb = XLSX.read(fileRec.b64, {type: 'base64', cellDates: true});
+  const out = {sheets: [], recs: []};
+  for (const sn of wb.SheetNames) {
+    const ws = wb.Sheets[sn]; const aoa = aoaOf(ws);
+    const h = findHeader(aoa, /ชื่อ/, /^hn|id\s*code|เลขบัตร|cid/i);
+    if (h < 0) { out.sheets.push({name: sn, skipped: true}); continue; }
+    // fill merged header cells
+    const top = [...(aoa[h] || [])], sub = [...(aoa[h + 1] || [])];
+    for (const mg of (ws['!merges'] || [])) {
+      if (mg.s.r === h) for (let c = mg.s.c + 1; c <= mg.e.c; c++) if (top[c] == null) top[c] = top[mg.s.c];
+    }
+    const maxc = Math.max(top.length, sub.length); while (top.length < maxc) top.push(null);
+    const cm = mapRpstCols(top, sub);
+    const title = aoa.slice(0, h).map(r => (r || []).map(str).join(' ')).join(' ');
+    const dx = /เบาหวาน|\bdm\b/i.test(sn) ? 'DM' : /ความดัน|\bht\b/i.test(sn) ? 'HT' : (/เบาหวาน/.test(title) ? 'DM' : 'HT');
+    const unit = (title.match(/(?:โรงพยาบาลส่งเสริมสุขภาพตำบล|รพ\.สต\.)\s*([^\s]+)/) || [])[1] || '';
+    const moo = (title.match(/หมู่ที่[.\s]*(\d+)/) || [])[1] || '';
+    const sheetInfo = {name: sn, dx, cols: cm, unit, moo, header: h, count: 0};
+    out.sheets.push(sheetInfo);
+    const cell = (r, k) => cm[k] == null ? null : (aoa[r] || [])[cm[k]];
+    const isStart = r => { const nm = str(cell(r, 'name')); if (!nm) return false; const cd = digits(cell(r, 'cid')); return cd.length >= 10 || (str(cell(r, 'hn')) && PREFIX.test(nm)); };
+    const starts = []; for (let r = h + 2; r < aoa.length; r++) if (isStart(r)) starts.push(r);
+    starts.forEach((r0, i) => {
+      let r1 = (starts[i + 1] ?? aoa.length) - 1; r1 = Math.min(r1, r0 + 11);
+      while (r1 > r0 && !(aoa[r1] || []).some(v => str(v))) r1--;
+      const rec = {fileId: fileRec.id, sheet: sn, dx, unit, moo, row0: r0, row1: r1, docCol: cm.doc, cols: cm,
+        cid: digits(cell(r0, 'cid')), hn: str(cell(r0, 'hn')), name: str(cell(r0, 'name')).replace(/\s+/g, ' '),
+        age: num(cell(r0, 'age')), bw: num(cell(r0, 'bw')), ht: num(cell(r0, 'ht')), waist: num(cell(r0, 'waist')),
+        bp1: [], bp2: [], pulse: [], meds: [], notes: [], address: '', star: false, alc: null, smoke: null, rpstLab: {}, dtx: [], docText: ''};
+      for (let r = r0; r <= r1; r++) {
+        if (r > r0) { const t = str(cell(r, 'name')); if (t && t !== '.') { if (!rec.address && /หมู่|ม\.|บ้านเลขที่|ต\.|^\d/.test(t)) rec.address = t; else rec.notes.push(t); } }
+        const b1 = cell(r, 'bp1'); if (isBP(b1)) rec.bp1.push(str(b1).replace(/\s/g, ''));
+        for (const k of ['bp2r', 'bp2l']) { const b = cell(r, k); if (isBP(b)) rec.bp2.push((k === 'bp2r' ? 'Rt ' : 'Lt ') + str(b).replace(/\s/g, '')); }
+        const p = num(cell(r, 'pulse')); if (p) rec.pulse.push(p);
+        const fb = num(cell(r, 'lab_fbs')); if (fb != null) rec.dtx.push(fb);
+        const md = str(cell(r, 'meds'));
+        if (md) {
+          if (/^\(\s*\*+\s*\)$/.test(md)) rec.star = true;
+          else if (/^\(/.test(md) && rec.meds.length) rec.meds[rec.meds.length - 1] += ' ' + md;
+          else if (looksDrug(md)) rec.meds.push(md.replace(/\s+/g, ' '));
+          else rec.notes.push(md);
+        }
+        const dt = str(cell(r, 'doc')); if (dt) rec.docText += (rec.docText ? '\n' : '') + dt;
+      }
+      const yes = v => { const s = str(v); return s ? !/^(-|ไม่|0|no|n|x)$/i.test(s) : null; };
+      rec.alc = yes(cell(r0, 'alc')); rec.smoke = yes(cell(r0, 'smoke'));
+      for (const [k] of LABDEF) { const v = cell(r0, 'lab_' + k); if (str(v)) rec.rpstLab[k] = v; }
+      out.recs.push(rec); sheetInfo.count++;
+    });
+  }
+  return out;
+}
+
+/* ---------------- parsing: HosXP ---------------- */
+function parseHx(fileRec) {
+  const wb = XLSX.read(fileRec.b64, {type: 'base64', cellDates: true});
+  const rows = [];
+  for (const sn of wb.SheetNames) {
+    const aoa = aoaOf(wb.Sheets[sn]);
+    const h = findHeader(aoa, /^(cid|hn)$/i, /fbs|ldl|egfr|hba1c|creat/i);
+    if (h < 0) continue;
+    const hd = aoa[h].map(v => str(v).toLowerCase());
+    const m = {};
+    hd.forEach((t, c) => {
+      const set = k => { if (m[k] == null) m[k] = c; };
+      if (/vstdate|^date|วันที่/.test(t)) set('date');
+      else if (/^hn$/.test(t)) set('hn');
+      else if (/^cid$|เลขบัตร/.test(t)) set('cid');
+      else if (/ptname|^name|ชื่อ/.test(t)) set('name');
+      else for (const [k, , re] of LABDEF) if (re.test(t.replace('urine_', 'u.'))) { set(k, c); break; }
+    });
+    for (let r = h + 1; r < aoa.length; r++) {
+      const row = aoa[r] || []; const cid = digits(row[m.cid]); const hn = str(row[m.hn]);
+      if (!cid && !hn) continue;
+      let d = row[m.date]; if (typeof d === 'number') { const p = XLSX.SSF.parse_date_code(d); d = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; } else d = str(d);
+      const lab = {}; for (const [k] of LABDEF) if (m[k] != null && str(row[m[k]])) lab[k] = row[m[k]];
+      rows.push({fileId: fileRec.id, date: d, cid, hn, name: str(row[m.name]), lab});
+    }
+  }
+  return rows;
+}
+
+/* ---------------- build merged patient list ---------------- */
+function rebuild() {
+  const P = {}, byCid = {}, byHn = {}, byName = {};
+  const fileInfo = {};
+  for (const f of S.files) {
+    let res; try { res = parseRpstFile(f); } catch (e) { fileInfo[f.id] = {err: String(e)}; continue; }
+    fileInfo[f.id] = {name: f.name, sheets: res.sheets, n: res.recs.length, unit: (res.sheets.find(s => s.unit) || {}).unit || ''};
+    for (const r of res.recs) {
+      const ck = r.cid.length === 13 ? r.cid : '';
+      let p = (ck && byCid[ck]) || (!ck && r.hn && byHn[normHN(r.hn)]);
+      if (!p) {
+        const key = ck ? 'C' + ck : r.hn ? 'H' + normHN(r.hn) : 'N' + bareName(r.name);
+        p = P[key] = {key, cid: r.cid, cidOk: cidValid(r.cid), hn: r.hn, name: r.name, sex: sexOf(r.name), age: r.age, bw: r.bw, ht: r.ht, waist: r.waist,
+          dx: new Set(), src: [], bp1: [], bp2: [], pulse: [], meds: [], notes: [], address: r.address, star: false, alc: null, smoke: null, rpstLab: {}, dtx: [], files: new Set(), unit: r.unit, moo: r.moo};
+        if (ck) byCid[ck] = p; if (r.hn) byHn[normHN(r.hn)] = p; byName[bareName(r.name)] = p;
+      }
+      p.dx.add(r.dx); p.src.push(r); p.files.add(r.fileId);
+      for (const k of ['age', 'bw', 'ht', 'waist']) if (p[k] == null) p[k] = r[k];
+      if (!p.bp1.length) p.bp1 = r.bp1; if (!p.bp2.length) p.bp2 = r.bp2; if (!p.pulse.length) p.pulse = r.pulse;
+      for (const md of r.meds) if (!p.meds.some(x => x.replace(/\s/g, '').toLowerCase() === md.replace(/\s/g, '').toLowerCase())) p.meds.push(md);
+      for (const n of r.notes) if (!p.notes.includes(n)) p.notes.push(n);
+      p.star = p.star || r.star; p.alc = p.alc || r.alc; p.smoke = p.smoke || r.smoke;
+      Object.assign(p.rpstLab, r.rpstLab); if (r.dx === 'DM' || !p.dtx.length) p.dtx = r.dtx.length ? r.dtx : p.dtx;
+    }
+  }
+  // HosXP
+  const hxRows = []; for (const f of S.hx) { try { hxRows.push(...parseHx(f)); } catch (e) { console.error(e); } }
+  const hxOnly = [];
+  for (const h of hxRows) {
+    let p = null, how = '';
+    if (h.cid && byCid[h.cid]) { p = byCid[h.cid]; how = 'CID'; }
+    else if (h.hn && byHn[normHN(h.hn)]) { p = byHn[normHN(h.hn)]; how = 'HN'; }
+    else {
+      const nh = normHN(h.hn);
+      const cand = Object.values(P).find(x => { const a = normHN(x.hn); return a.length >= 5 && nh.length >= 5 && (a.endsWith(nh) || nh.endsWith(a)) && bareName(x.name) === bareName(h.name); });
+      if (cand) { p = cand; how = 'HN บางส่วน+ชื่อ'; }
+      else if (byName[bareName(h.name)]) { p = byName[bareName(h.name)]; how = 'ชื่อ-สกุล'; }
+    }
+    if (!p) {
+      const key = h.cid ? 'C' + h.cid : 'H' + normHN(h.hn);
+      p = P[key];
+      if (!p) { p = P[key] = {key, cid: h.cid, cidOk: cidValid(h.cid), hn: h.hn, name: h.name, sex: sexOf(h.name), dx: new Set(), src: [], bp1: [], bp2: [], pulse: [], meds: [], notes: [], rpstLab: {}, dtx: [], files: new Set(), hxOnly: true};
+        byCid[h.cid] = p; hxOnly.push(p); }
+      how = 'ไม่มีในไฟล์ รพ.สต.';
+    }
+    if (!p.lab || (h.date > (p.labDate || ''))) { p.lab = h.lab; p.labDate = h.date; p.hxHn = h.hn; p.hxName = h.name; p.match = how; if (h.name && how === 'CID') { p.rpName = p.rpName || p.name; p.name = h.name; p.sex = sexOf(h.name) || p.sex; } }
+  }
+  for (const p of hxOnly) { if (p.lab && (p.lab.a1c != null)) p.dx.add('DM'); if (!p.dx.size) p.dx.add('?'); }
+  const list = Object.values(P);
+  for (const p of list) { p.dx = [...p.dx].sort(); p.files = [...p.files]; derive(p); }
+  list.sort((a, b) => (a.src[0]?.fileId || 'z').localeCompare(b.src[0]?.fileId || 'z') || (a.src[0]?.sheet || '').localeCompare(b.src[0]?.sheet || '') || ((a.src[0]?.row0 ?? 1e9) - (b.src[0]?.row0 ?? 1e9)));
+  D = {list, by: Object.fromEntries(list.map(p => [p.key, p])), fileInfo, hxRows, hxOnly};
+}
+
+/* ---------------- clinical derivation ---------------- */
+function bpParse(s) { const m = str(s).match(/(\d{2,3})\s*\/\s*(\d{2,3})/); return m ? [+m[1], +m[2]] : null; }
+function thaiCV(p, sbp) {
+  if (!p.age || p.age < 35 || p.age > 70 || !sbp || p.sex == null) return null;
+  const male = p.sex === 'M' ? 1 : 0, dm = p.dx.includes('DM') ? 1 : 0, sm = p.smoke ? 1 : 0;
+  const tc = num(p.lab?.tc);
+  let s, risk;
+  if (tc) { s = 0.08183983 * p.age + 0.39499812 * male + 0.02084495 * sbp + 0.69417167 * dm + 0.00212592 * tc + 0.41916017 * sm; risk = 1 - Math.pow(0.978296, Math.exp(s - 7.04423)); }
+  else if (p.waist && p.ht) { s = 0.079 * p.age + 0.128 * male + 0.019350987 * sbp + 0.58454 * dm + 3.512566 * (p.waist / p.ht) + 0.459 * sm; risk = 1 - Math.pow(0.978296, Math.exp(s - 7.712325)); }
+  else return null;
+  return {pct: risk * 100, method: tc ? 'TC' : 'เอว/ส่วนสูง'};
+}
+function derive(p) {
+  const st = S.settings, A = []; // alerts: [level, text]
+  const isDM = p.dx.includes('DM'), L = p.lab || {};
+  const cls = new Set(p.meds.flatMap(medClass));
+  p.cls = cls;
+  p.dmDrugs = p.meds.filter(m => medClass(m).some(k => MEDCLS.find(x => x[0] === k)[3] === 'dm')).length;
+  p.bmi = p.bw && p.ht ? p.bw / Math.pow(p.ht / 100, 2) : null;
+  p.whtr = p.waist && p.ht ? p.waist / p.ht : null;
+  const bps = p.bp1.map(bpParse).filter(Boolean);
+  p.sbp = bps.length ? bps.reduce((a, b) => a + b[0], 0) / bps.length : null;
+  p.dbp = bps.length ? bps.reduce((a, b) => a + b[1], 0) / bps.length : null;
+  p.hr = p.pulse.length ? p.pulse.reduce((a, b) => a + b, 0) / p.pulse.length : null;
+  const v = k => num(L[k]);
+  const fbs = v('fbs'), a1c = v('a1c'), ldl = v('ldl'), egfr = v('egfr'), cr = v('cr'), uric = v('uric');
+  const st_ = {}; // per-lab status colour
+  p.dxs = []; // diagnosis suggestions
+  if (!p.lab) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
+  else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
+  if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
+  if (p.cid && !p.cidOk) A.push(['inf', `เลขบัตรประชาชนในไฟล์ รพ.สต. (${p.cid}) ไม่ถูกต้องตามรูปแบบ`]);
+  // BP
+  if (p.sbp) {
+    const sbp = p.sbp, dbp = p.dbp;
+    let s;
+    if (sbp >= 160 || dbp >= 100) { s = 'red'; A.push(['red', `BP เฉลี่ย ${fmt(sbp)}/${fmt(dbp)} สูงมาก (≥160/100)`]); }
+    else if (sbp >= 140 || dbp >= 90) { s = 'red'; A.push(['red', `BP เฉลี่ย ${fmt(sbp)}/${fmt(dbp)} ยังไม่ถึงเป้า (<140/90)`]); }
+    else if (isDM && (sbp >= 130 || dbp >= 80)) { s = 'amb'; A.push(['amb', `BP ${fmt(sbp)}/${fmt(dbp)} เกินเป้าผู้ป่วยเบาหวาน (<130/80 ถ้าทนได้)`]); }
+    else s = 'grn';
+    if (sbp < 110 && [...cls].filter(k => ['acei', 'arb', 'ccb', 'thz', 'bb', 'loop', 'ab'].includes(k)).length >= 2) { A.push(['amb', `BP ${fmt(sbp)}/${fmt(dbp)} ค่อนข้างต่ำ ขณะใช้ยาลดความดัน ≥2 ตัว — พิจารณาลดยา`]); s = 'amb'; }
+    if (p.bp1.map(bpParse).some(b => b && b[0] >= 180)) A.push(['red', 'มีค่า BP ครั้งใดครั้งหนึ่ง ≥180 mmHg']);
+    st_.bp = s; p.htCtrl = s === 'grn' || (s === 'amb' && isDM && sbp < 140 && dbp < 90);
+  } else if (!p.hxOnly) A.push(['inf', 'ไม่มีค่า BP จาก รพ.สต.']);
+  if (p.hr != null) { if (p.hr < 55) A.push(['amb', `ชีพจรเฉลี่ย ${fmt(p.hr)} /นาที ช้า${cls.has('bb') ? ' (ใช้ β-blocker อยู่)' : ''}`]); else if (p.hr > 100) A.push(['amb', `ชีพจรเฉลี่ย ${fmt(p.hr)} /นาที เร็ว`]); }
+  // Glucose
+  if (fbs != null) {
+    if (isDM) st_.fbs = fbs < 70 ? 'red' : fbs > 180 ? 'red' : fbs > 130 ? 'amb' : 'grn';
+    else { st_.fbs = fbs >= 126 ? 'red' : fbs >= 100 ? 'amb' : 'grn';
+      if (fbs >= 126) { A.push(['red', `FBS ${fbs} ≥126 ในผู้ป่วยที่ยังไม่เป็นเบาหวาน — สงสัย DM รายใหม่ ตรวจยืนยันซ้ำ`]); p.dxs.push('สงสัย DM รายใหม่ (FBS ' + fbs + ') — ตรวจยืนยัน'); }
+      else if (fbs >= 100) { A.push(['amb', `FBS ${fbs} อยู่ในช่วง IFG (100–125)`]); p.dxs.push('IFG'); } }
+    if (fbs < 70) A.push(['red', `FBS ${fbs} ต่ำ — เสี่ยงภาวะน้ำตาลต่ำ`]);
+  }
+  if (a1c != null) {
+    st_.a1c = a1c < 7 ? 'grn' : a1c <= 8 ? 'amb' : 'red';
+    if (isDM) {
+      p.dxs.push(a1c < 7 ? `T2DM controlled (HbA1c ${a1c})` : `T2DM uncontrolled (HbA1c ${a1c})`);
+      if (a1c > 8) A.push(['red', `HbA1c ${a1c}% สูงกว่าเป้า`]); else if (a1c >= 7) A.push(['amb', `HbA1c ${a1c}% เกินเป้า 7% เล็กน้อย`]);
+      if (a1c < 6.5 && (cls.has('su') || cls.has('ins')) && (p.age || 0) >= 65) A.push(['amb', `อายุ ${p.age} ปี HbA1c ${a1c}% ใช้ SU/Insulin — เสี่ยงน้ำตาลต่ำ พิจารณาลดยา`]);
+    } else if (a1c >= 6.5) A.push(['red', `HbA1c ${a1c}% ≥6.5 ในผู้ที่ยังไม่วินิจฉัย DM`]);
+  } else if (isDM && p.lab) A.push(['inf', 'ไม่มีผล HbA1c']);
+  if (isDM && p.dmDrugs === 0 && !p.hxOnly) A.push(['inf', 'อยู่ในทะเบียน DM แต่ไม่พบยาเบาหวานในรายการยา']);
+  // Lipid
+  if (ldl != null) {
+    if (isDM) { st_.ldl = ldl >= 130 ? 'red' : ldl >= 100 ? 'amb' : 'grn'; if (ldl >= 100) { A.push([ldl >= 130 ? 'red' : 'amb', `LDL ${ldl} เกินเป้า (<100 ในเบาหวาน)${cls.has('statin') ? '' : ' — ยังไม่ได้ statin'}`]); p.dxs.push('Dyslipidemia'); } else if (!cls.has('statin') && (p.age || 0) >= 40) A.push(['inf', 'DM อายุ ≥40 ปี ยังไม่ได้ statin']); }
+    else { st_.ldl = ldl >= 190 ? 'red' : ldl >= 160 ? 'amb' : ldl >= 130 ? 'amb' : 'grn'; if (ldl >= 190) { A.push(['red', `LDL ${ldl} ≥190 ควรได้ statin`]); p.dxs.push('Dyslipidemia'); } else if (ldl >= 130) { A.push(['amb', `LDL ${ldl} สูง — ประเมินร่วมกับ Thai CV risk`]); p.dxs.push('Dyslipidemia'); } }
+  }
+  // Kidney
+  if (egfr != null) {
+    p.ckd = egfr >= 90 ? 'G1' : egfr >= 60 ? 'G2' : egfr >= 45 ? 'G3a' : egfr >= 30 ? 'G3b' : egfr >= 15 ? 'G4' : 'G5';
+    st_.egfr = egfr >= 60 ? 'grn' : egfr >= 45 ? 'amb' : 'red'; st_.cr = st_.egfr;
+    if (egfr < 60) { A.push([egfr < 45 ? 'red' : 'amb', `eGFR ${egfr} → CKD stage ${p.ckd} (ครั้งนี้ — ยืนยันซ้ำใน 3 เดือนถ้าเป็นค่าใหม่)`]); p.dxs.push(`CKD stage ${p.ckd} (eGFR ${egfr})`); }
+    if (cls.has('met') && egfr < 30) A.push(['red', `eGFR ${egfr} <30 แต่ใช้ Metformin — ควรหยุด Metformin`]);
+    else if (cls.has('met') && egfr < 45) A.push(['red', `eGFR ${egfr} <45 ใช้ Metformin — ไม่เกิน 1,000 มก./วัน`]);
+    if (/glibenclamide/i.test(p.meds.join(' ')) && egfr < 60) A.push(['red', 'Glibenclamide ใน eGFR <60 เสี่ยงน้ำตาลต่ำ — พิจารณาเปลี่ยนเป็น Glipizide']);
+    if (cls.has('allo') && egfr < 60) A.push(['inf', `ใช้ Allopurinol ใน eGFR ${egfr} — ตรวจสอบขนาดยา`]);
+  }
+  const ualb = qual(L.ualb), uma = qual(L.uma), usug = qual(L.usugar);
+  if (ualb) { st_.ualb = ualb === 'neg' ? 'grn' : ualb === 'trace' ? 'amb' : 'red'; if (ualb !== 'neg') { A.push([st_.ualb === 'red' ? 'red' : 'amb', `Urine albumin ${ualb}${st_.ualb === 'red' ? ' — Proteinuria' : ''}`]); if (st_.ualb === 'red') p.dxs.push('Proteinuria'); } }
+  if (uma) { st_.uma = uma === 'neg' ? 'grn' : 'red'; if (uma !== 'neg') { A.push(['red', `UMA ${uma} — Albuminuria (DKD)`]); p.dxs.push('DKD (albuminuria)'); } }
+  if ((qPos(L.uma) || (ualb && ualb !== 'neg' && ualb !== 'trace')) && !cls.has('acei') && !cls.has('arb')) A.push(['amb', 'มี albuminuria/proteinuria แต่ยังไม่ได้ ACEi/ARB']);
+  if (usug) { st_.usugar = usug === 'neg' ? 'grn' : 'amb'; if (usug !== 'neg' && !isDM) A.push(['amb', `น้ำตาลในปัสสาวะ ${usug} ในผู้ที่ไม่ใช่ DM`]); }
+  if (uric != null) { st_.uric = uric > 9 ? 'red' : uric > 7 ? 'amb' : 'grn'; if (uric > 7) A.push(['amb', `Uric acid ${uric} สูง`]); }
+  if (cls.has('acei') && cls.has('arb')) A.push(['red', 'ใช้ ACEi ร่วมกับ ARB (dual RAS blockade) — ไม่แนะนำ']);
+  // Body
+  if (p.bmi) { if (p.bmi >= 30) { A.push(['amb', `BMI ${fmt(p.bmi, 1)} — อ้วนระดับ 2`]); p.dxs.push('Obesity class II'); } else if (p.bmi >= 25) { A.push(['inf', `BMI ${fmt(p.bmi, 1)} — อ้วนระดับ 1`]); p.dxs.push('Obesity class I'); } else if (p.bmi < 18.5) A.push(['amb', `BMI ${fmt(p.bmi, 1)} — น้ำหนักน้อย`]); }
+  if (p.whtr && p.whtr > 0.5) A.push(['inf', `รอบเอว/ส่วนสูง ${fmt(p.whtr, 2)} > 0.5 (อ้วนลงพุง)`]);
+  if (p.smoke) A.push(['amb', 'สูบบุหรี่ — แนะนำเลิก/ส่งคลินิกอดบุหรี่']);
+  if (p.alc) A.push(['inf', 'ดื่มแอลกอฮอล์']);
+  if (p.dx.includes('HT') && p.sbp) p.dxs.unshift(p.htCtrl ? 'HT controlled' : 'HT uncontrolled');
+  // lab discrepancy vs รพ.สต.
+  p.disc = {};
+  for (const k of ['ldl', 'cr', 'egfr', 'a1c', 'uric']) {
+    const a = num(p.rpstLab[k]), b = num(L[k]);
+    if (a != null && b != null && Math.abs(a - b) > 0.011) p.disc[k] = a;
+  }
+  if (Object.keys(p.disc).length) A.push(['inf', 'ค่า lab ในไฟล์ รพ.สต. ไม่ตรง HosXP: ' + Object.entries(p.disc).map(([k, a]) => `${LABNAME[k]} ${a}→${num(L[k])}`).join(', ') + ' (ใช้ค่า HosXP)']);
+  for (const n of p.notes) if (/ไม่มา|ย้าย|เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
+  p.cv = thaiCV(p, p.sbp);
+  if (p.cv) { if (p.cv.pct >= 20) A.push(['amb', `Thai CV risk ≈ ${fmt(p.cv.pct, 1)}% (สูง ≥20%)`]); }
+  p.st = st_;
+  const ord = {red: 0, amb: 1, inf: 2, grn: 3}; A.sort((a, b) => ord[a[0]] - ord[b[0]]);
+  p.alerts = A; p.nRed = A.filter(a => a[0] === 'red').length; p.nAmb = A.filter(a => a[0] === 'amb').length;
+  p.rem = remission(p);
+}
+function remission(p) {
+  const st = S.settings; if (!p.dx.includes('DM')) return null;
+  const a1c = num(p.lab?.a1c), egfr = num(p.lab?.egfr);
+  const ex = [], ok = [], miss = [];
+  if (p.cls.has('ins')) ex.push('ใช้ insulin');
+  if (egfr != null && egfr < st.remEgfrMin) ex.push(`eGFR ${egfr} < ${st.remEgfrMin}`);
+  if (p.age != null && (p.age < st.remAgeMin || p.age > st.remAgeMax)) ex.push(`อายุ ${p.age} ปี (นอกช่วง ${st.remAgeMin}–${st.remAgeMax})`);
+  if (/ติดเตียง/.test(p.notes.join(' '))) ex.push('ผู้ป่วยติดเตียง');
+  if (a1c == null) miss.push('ไม่มีผล HbA1c');
+  if (p.bmi == null) miss.push('ไม่มี BMI');
+  let cat = null;
+  if (!ex.length && a1c != null) {
+    if (a1c < st.remDeprescribeA1c && p.dmDrugs >= 1 && p.dmDrugs <= st.remMaxDrugs) { cat = 'A'; ok.push(`HbA1c ${a1c}% < ${st.remDeprescribeA1c} ขณะใช้ยาเบาหวาน ${p.dmDrugs} ชนิด`); }
+    else if (a1c < st.remA1cMax && p.dmDrugs <= st.remMaxDrugs && (p.bmi == null || p.bmi >= st.remBmiMin)) {
+      cat = 'B'; ok.push(`HbA1c ${a1c}% < ${st.remA1cMax}`, `ยาเบาหวาน ${p.dmDrugs} ชนิด (≤${st.remMaxDrugs})`); if (p.bmi) ok.push(`BMI ${fmt(p.bmi, 1)} ≥ ${st.remBmiMin}`);
+    }
+  }
+  return {cat, ex, ok, miss};
+}
+
+/* ---------------- orders ---------------- */
+function getOrd(key) {
+  const p = D.by[key];
+  if (!S.orders[key]) S.orders[key] = {status: 'pending', dx: '', meds: {}, add: [], plan: {rpst: true, ref: false, rem: false, labfu: ''}, note: ''};
+  const o = S.orders[key]; o.meds = o.meds || {}; o.add = o.add || []; o.plan = o.plan || {};
+  return o;
+}
+const ACT = {keep: 'คงเดิม', inc: 'เพิ่ม', dec: 'ลด', chg: 'เปลี่ยน', stop: 'หยุด'};
+function orderLines(p, o) {
+  const L = [];
+  if (o.dx) L.push('Dx: ' + o.dx.trim().replace(/\n+/g, ', '));
+  const kept = [], chg = [];
+  p.meds.forEach((m, i) => {
+    const x = o.meds[i] || {a: 'keep'};
+    const short = m.replace(/\s*\(\s*(\d)/, '($1').replace(/\s+/g, ' ');
+    if (x.a === 'keep') kept.push(short);
+    else if (x.a === 'stop') chg.push('✕ หยุด ' + short);
+    else chg.push(`${x.a === 'inc' ? '↑' : x.a === 'dec' ? '↓' : '⇄'} ${short} → ${x.t || '(ระบุ)'}`);
+  });
+  const adds = o.add.filter(a => str(a)).map(a => '+ ' + a);
+  if (p.meds.length || adds.length) {
+    if (!chg.length && !adds.length && p.meds.length) L.push('ยาเดิม');
+    else { if (kept.length) L.push('คงเดิม: ' + kept.join(', ')); L.push(...chg, ...adds); }
+  }
+  const pl = [];
+  if (o.plan.rpst) pl.push('รับยาต่อ รพ.สต.');
+  if (o.plan.labfu) pl.push('F/U ' + o.plan.labfu + ' ที่ รพ.');
+  if (o.plan.ref) pl.push('ส่งพบแพทย์ รพ.');
+  if (o.plan.rem) pl.push('เข้าโปรแกรม DM remission');
+  if (pl.length) L.push(pl.join(' · '));
+  if (o.note) L.push(o.note.trim());
+  return L;
+}
+const hasChange = (p, o) => o && (o.add.some(a => str(a)) || Object.values(o.meds).some(x => x.a && x.a !== 'keep'));
+
+/* ---------------- navigation ---------------- */
+const PAGES = [
+  ['import', '📥', 'นำเข้าข้อมูล'], ['read', '🩺', 'อ่านผลรายบุคคล'], ['rem', '🌿', 'DM Remission'],
+  ['dash', '📊', 'สรุปภาพรวม'], ['export', '📤', 'ส่งออก Excel'], ['set', '⚙️', 'เกณฑ์ & ความปลอดภัย']
+];
+function renderNav() {
+  const n = D ? D.list.length : 0, done = D ? D.list.filter(p => S.orders[p.key]?.status === 'done').length : 0;
+  const rem = D ? D.list.filter(p => p.rem?.cat).length : 0;
+  $('#nav').innerHTML = PAGES.map(([k, ic, t]) => `<button class="${page === k ? 'on' : ''}" onclick="go('${k}')">${ic} ${t}${k === 'read' && n ? `<span class="cnt">${done}/${n}</span>` : ''}${k === 'rem' && rem ? `<span class="cnt">${rem}</span>` : ''}</button>`).join('');
+}
+function go(k) {
+  page = k; document.querySelectorAll('.page').forEach(e => e.classList.remove('on')); $('#pg-' + k).classList.add('on');
+  $('#pgTitle').textContent = PAGES.find(x => x[0] === k)[2]; $('#sb').classList.remove('open');
+  renderNav();
+  ({import: renderImport, read: renderRead, rem: renderRem, dash: renderDash, export: renderExport, set: renderSet})[k]();
+}
+function enterApp() {
+  $('#lock').style.display = 'none'; $('#app').hidden = false; $('#ver').textContent = VERSION;
+  rebuild(); bumpIdle(); go(D.list.length ? 'read' : 'import');
+}
+
+/* ---------------- page: import ---------------- */
+function renderImport() {
+  const fi = D.fileInfo;
+  const matched = D.list.filter(p => p.lab && !p.hxOnly).length, noLab = D.list.filter(p => !p.lab).length, notCid = D.list.filter(p => p.lab && p.match && p.match !== 'CID' && !p.hxOnly).length;
+  const disc = D.list.filter(p => Object.keys(p.disc || {}).length).length;
+  $('#pg-import').innerHTML = `
+  <div class="grid" style="grid-template-columns:1fr 1fr;max-width:1100px">
+   <div class="card"><h3>1) ไฟล์จาก รพ.สต. (แบบฟอร์มรายงานผลการตรวจประจำปี)</h3>
+    <p class="sm mut">ใช้: อายุ น้ำหนัก ส่วนสูง เอว BP Pulse การรักษาปัจจุบัน แอลกอฮอล์ บุหรี่ · <b>ไม่ใช้ค่า lab</b> · เพิ่มได้หลายไฟล์ (หลาย รพ.สต./หลายหมู่)</p>
+    <label class="drop ${S.files.length ? 'ok' : ''}" style="display:block;cursor:pointer">📄 เลือกไฟล์ .xlsx / .xls
+     <input type="file" accept=".xlsx,.xls" multiple hidden onchange="addFiles(this.files,'rpst')"></label>
+    ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span></div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
+   </div>
+   <div class="card"><h3>2) ไฟล์ผล lab จาก HosXP</h3>
+    <p class="sm mut">คอลัมน์ vstdate, hn, cid, ptname, FBS, LDL, Creatinine, eGFR, Urine_Albumin, Urine_Sugar, UMA, HbA1C, UricAcid · จับคู่ด้วย <b>CID</b> เป็นหลัก</p>
+    <label class="drop ${S.hx.length ? 'ok' : ''}" style="display:block;cursor:pointer">🧪 เลือกไฟล์ .xlsx / .xls / .csv
+     <input type="file" accept=".xlsx,.xls,.csv" multiple hidden onchange="addFiles(this.files,'hx')"></label>
+    ${S.hx.map(f => `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${D.hxRows.filter(r => r.fileId === f.id).length} รายการผล lab</span></div><button class="ghost" onclick="rmFile('hx','${f.id}')">ลบ</button></div>`).join('')}
+   </div>
+  </div>
+  ${D.list.length ? `<div class="card" style="max-width:1100px;margin-top:12px"><h3>ผลการจับคู่ข้อมูล</h3>
+   <div class="grid" style="grid-template-columns:repeat(5,1fr)">
+    ${stat('ผู้ป่วยทั้งหมด', D.list.length)}${stat('จับคู่ผล lab ได้', matched)}${stat('ไม่มีผล lab', noLab, 'var(--red)')}${stat('จับคู่ไม่ใช่ CID (ตรวจสอบ)', notCid, 'var(--amb)')}${stat('lab รพ.สต. ≠ HosXP', disc, 'var(--amb)')}
+   </div>
+   ${D.hxOnly.length ? `<p class="sm" style="margin-top:10px"><b>มีผล lab แต่ไม่อยู่ในไฟล์ รพ.สต. ${D.hxOnly.length} ราย</b> (อาจเป็นหมู่อื่น/ยังไม่ได้นำเข้าไฟล์) — แสดงในรายการอ่านผลด้วย ป้าย “HosXP only”</p>
+   <div class="sm mut">${D.hxOnly.slice(0, 40).map(p => esc(p.name)).join(' · ')}${D.hxOnly.length > 40 ? ' …' : ''}</div>` : ''}
+   ${notCid ? `<p class="sm" style="margin-top:10px"><b>จับคู่ด้วย HN/ชื่อ:</b> ${D.list.filter(p => p.lab && p.match && p.match !== 'CID' && !p.hxOnly).map(p => `${esc(p.name)} <span class="mut">(${esc(p.match)})</span>`).join(' · ')}</p>` : ''}
+  </div>` : ''}
+  <div class="card" style="max-width:1100px;margin-top:12px"><div class="row" style="justify-content:space-between"><div><h3 style="margin:0">ทดลองระบบ</h3><span class="sm mut">สร้างไฟล์ตัวอย่างสมมติ (ไม่ใช่ข้อมูลจริง) ตามรูปแบบฟอร์ม รพ.สต. + HosXP</span></div><button onclick="loadDemo()">โหลดข้อมูลตัวอย่าง</button></div></div>`;
+}
+const stat = (t, n, c) => `<div class="card stat"><div class="n" style="${c ? 'color:' + c : ''}">${n}</div><div class="sm mut">${t}</div></div>`;
+async function addFiles(fl, kind) {
+  for (const f of fl) {
+    const b64 = b64e(await f.arrayBuffer());
+    const rec = {id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, b64, added: new Date().toISOString()};
+    (kind === 'rpst' ? S.files : S.hx).push(rec);
+  }
+  rebuild(); markDirty(); renderImport(); renderNav(); toast('นำเข้าแล้ว — พบผู้ป่วย ' + D.list.length + ' ราย');
+}
+function rmFile(arr, id) { if (!confirm('ลบไฟล์นี้ออกจากงาน? (ผลการอ่านของแพทย์ยังเก็บไว้)')) return; S[arr] = S[arr].filter(f => f.id !== id); rebuild(); markDirty(); renderImport(); renderNav(); }
+
+/* ---------------- page: read ---------------- */
+function renderRead() {
+  const ff = $('#fFile'), opts = [['', 'ทุกไฟล์ รพ.สต.'], ...S.files.map(f => [f.id, f.name]), ['_hx', 'HosXP only']];
+  const keep = ff.value; ff.innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); ff.value = keep;
+  renderList(); if (cur && D.by[cur]) renderPatient(); else if (D.list.length) pick(D.list[0].key);
+}
+function filtered() {
+  const q = $('#q').value.trim().toLowerCase(), fs = $('#fStatus').value, fd = $('#fDx').value, ff = $('#fFile').value;
+  return D.list.filter(p => {
+    const o = S.orders[p.key];
+    if (ff === '_hx' ? !p.hxOnly : ff && !p.files.includes(ff)) return false;
+    if (fd && !p.dx.includes(fd)) return false;
+    if (fs === 'pending' && o?.status === 'done') return false;
+    if (fs === 'done' && o?.status !== 'done') return false;
+    if (fs === 'red' && !p.nRed) return false;
+    if (fs === 'nolab' && p.lab) return false;
+    if (fs === 'rem' && !p.rem?.cat) return false;
+    if (fs === 'change' && !hasChange(p, o)) return false;
+    if (q && !(p.name.toLowerCase().includes(q) || str(p.hn).includes(q) || str(p.hxHn).includes(q) || p.cid.endsWith(q))) return false;
+    return true;
+  });
+}
+function renderList() {
+  const L = filtered();
+  $('#listCount').textContent = `แสดง ${L.length} จาก ${D.list.length} ราย · อ่านแล้ว ${D.list.filter(p => S.orders[p.key]?.status === 'done').length}`;
+  $('#items').innerHTML = L.map(p => {
+    const o = S.orders[p.key], done = o?.status === 'done';
+    return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี</span></div>
+    <div style="text-align:right">${done ? '<span class="done">✓</span>' : ''}<br>${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')}</div>
+    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${p.rem?.cat ? '<span class="badge b-grn">Remission</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
+  }).join('') || '<div class="empty">ไม่พบรายการ</div>';
+}
+function pick(k) { cur = k; renderList(); renderPatient(); $('#pview').scrollTop = 0; }
+function step(d) { const L = filtered(); const i = L.findIndex(p => p.key === cur); const n = L[i + d]; if (n) pick(n.key); else toast(d > 0 ? 'ถึงรายการสุดท้ายแล้ว' : 'รายการแรก'); }
+const cidShow = c => !c ? '–' : S.settings.maskCid ? `x-xxxx-xxxx${c.slice(-4, -1)}-${c.slice(-1)}` : `${c[0]}-${c.slice(1, 5)}-${c.slice(5, 10)}-${c.slice(10, 12)}-${c.slice(12)}`;
+function labRow(p, k, unit, target) {
+  const v = p.lab?.[k]; const s = p.st[k];
+  const d = p.disc[k] != null ? `<span class="sm mut" title="ค่าที่ รพ.สต. บันทึก"> (รพ.สต. ${esc(p.disc[k])})</span>` : '';
+  const shown = v == null || str(v) === '' ? '<span class="mut">–</span>' : `<span class="v-${s || 'x'}">${esc(qual(v) && num(v) == null ? qual(v) : v)}</span>`;
+  return `<tr><td>${LABNAME[k]}</td><td>${shown}${d}</td><td class="sm mut">${unit}</td><td class="sm mut">${target}</td></tr>`;
+}
+function renderPatient() {
+  const p = D.by[cur]; if (!p) return;
+  const o = getOrd(p.key), isDM = p.dx.includes('DM');
+  const labs = isDM ? [['fbs', 'mg/dL', '80–130'], ['a1c', '%', '<7'], ['ldl', 'mg/dL', '<100'], ['cr', 'mg/dL', ''], ['egfr', 'mL/min', '≥60'], ['ualb', '', 'neg'], ['usugar', '', ''], ['uma', '', 'neg'], ['uric', 'mg/dL', '≤7']]
+    : [['fbs', 'mg/dL', '<100'], ['ldl', 'mg/dL', '<130*'], ['cr', 'mg/dL', ''], ['egfr', 'mL/min', '≥60'], ['ualb', '', 'neg'], ['usugar', '', 'neg'], ['uric', 'mg/dL', '≤7'], ['a1c', '%', '']];
+  for (const k of ['tc', 'hdl', 'tg', 'k']) if (p.lab?.[k] != null) labs.push([k, '', '']);
+  const rem = p.rem;
+  $('#pview').innerHTML = `
+  <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''}</div>
+   <div class="sm mut">${p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : `<a href="#" onclick="setSex();return false">ระบุเพศ</a>`} · อายุ ${p.age ?? '–'} ปี · HN ${esc(p.hxHn || p.hn)}${p.hxHn && normHN(p.hxHn) !== normHN(p.hn) && p.hn ? ` (ไฟล์ รพ.สต.: ${esc(p.hn)})` : ''} · CID <span class="cid" title="คลิกเพื่อแสดง/ซ่อน" onclick="this.textContent=this.textContent.includes('x')?'${esc(cidShow(p.cid).includes('x') ? p.cid : cidShow(p.cid))}':'${esc(cidShow(p.cid))}'">${esc(cidShow(p.cid))}</span>
+   <br>${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะ ${esc(p.labDate)}` : ''}</div></div>
+   <div class="row"><button onclick="step(-1)" title="Alt+←">◀ ก่อนหน้า</button><button onclick="step(1)" title="Alt+→">ถัดไป ▶</button></div></div>
+  <div class="cols3">
+   <div class="card"><h3>สัญญาณชีพ & ร่างกาย</h3><div class="kv">
+    <span class="mut">น้ำหนัก/ส่วนสูง</span><b>${p.bw ?? '–'} kg / ${p.ht ?? '–'} cm</b>
+    <span class="mut">BMI</span><b class="${p.bmi >= 25 ? 'v-amb' : ''}">${fmt(p.bmi, 1)}</b>
+    <span class="mut">รอบเอว</span><b>${p.waist ?? '–'} cm ${p.whtr ? `<span class="sm mut">(W/Ht ${fmt(p.whtr, 2)})</span>` : ''}</b>
+    <span class="mut">BP (visit 1)</span><b>${p.bp1.map(esc).join(' · ') || '–'}</b>
+    <span class="mut">BP เฉลี่ย</span><b class="v-${p.st.bp || 'x'}">${p.sbp ? fmt(p.sbp) + '/' + fmt(p.dbp) : '–'}</b>
+    ${p.bp2.length ? `<span class="mut">BP visit 2</span><b>${p.bp2.map(esc).join(' · ')}</b>` : ''}
+    <span class="mut">Pulse</span><b>${p.pulse.join(' · ') || '–'}</b>
+    <span class="mut">บุหรี่ / สุรา</span><b>${p.smoke ? '<span class="v-amb">สูบ</span>' : 'ไม่สูบ/ไม่ระบุ'} / ${p.alc ? '<span class="v-amb">ดื่ม</span>' : 'ไม่ดื่ม/ไม่ระบุ'}</b>
+   </div></div>
+   <div class="card"><h3>ผล Lab (HosXP)</h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
+    ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}</div>
+   <div class="card"><h3>ความเสี่ยง</h3><div class="kv">
+    <span class="mut">CKD (eGFR)</span><b class="v-${p.st.egfr || 'x'}">${p.ckd || '–'}</b>
+    <span class="mut">Thai CV risk</span><b>${p.cv ? `<span class="${p.cv.pct >= 20 ? 'v-red' : p.cv.pct >= 10 ? 'v-amb' : 'v-grn'}">${fmt(p.cv.pct, 1)}%</span> <span class="sm mut">(${p.cv.method})</span>` : '<span class="mut">– (อายุ 35–70 ปี, ต้องมี SBP/เพศ/เอว)</span>'}</b>
+    <span class="mut">ยาเบาหวาน</span><b>${p.dmDrugs} ชนิด</b>
+    <span class="mut">กลุ่มยา</span><b class="sm">${[...p.cls].map(k => MEDLBL[k]).join(', ') || '–'}</b>
+    ${isDM ? `<span class="mut">DM Remission</span><b>${rem.cat === 'A' ? '<span class="badge b-grn">A: พิจารณาลด/หยุดยา</span>' : rem.cat === 'B' ? '<span class="badge b-grn">B: เหมาะเข้าโปรแกรม</span>' : `<span class="sm mut">ไม่เข้าเกณฑ์${rem.ex.length ? ' — ' + esc(rem.ex.join(', ')) : ''}</span>`}</b>` : ''}
+   </div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>สิ่งที่ควรพิจารณา <span class="sm mut">(ตามเกณฑ์ — ใช้ประกอบการตัดสินใจของแพทย์ ไม่ส่งออกไปใน Excel)</span></h3>
+   ${p.alerts.length ? p.alerts.map(([l, t]) => `<div class="alert ${l}">${l === 'red' ? '●' : l === 'amb' ? '▲' : 'ℹ'} ${esc(t)}</div>`).join('') : '<div class="alert grn">✓ ทุกค่าอยู่ในเป้า</div>'}
+  </div>
+  <div class="card" style="margin-top:12px"><h3>คำวินิจฉัย & คำสั่งการรักษา</h3>
+   <div class="sm mut">คลิกเพื่อเติม: ${p.dxs.map(d => `<span class="chip" onclick="addDx(this.textContent)">${esc(d)}</span>`).join('') || '–'}</div>
+   <textarea id="oDx" rows="2" placeholder="วินิจฉัย เช่น HT controlled, CKD stage 3a" oninput="setO('dx',this.value)">${esc(o.dx)}</textarea>
+   <div class="row" style="margin:10px 0 6px;justify-content:space-between"><b>ยาปัจจุบัน (จาก รพ.สต.)</b><button onclick="allKeep()">✓ ยาเดิมทั้งหมด</button></div>
+   <table class="medt">${p.meds.map((m, i) => { const x = o.meds[i] || {a: 'keep'}; return `<tr><td style="width:36%"><b>${esc(m)}</b> ${medClass(m).map(k => `<span class="badge">${MEDLBL[k]}</span>`).join(' ')}</td>
+     <td><span class="seg">${Object.entries(ACT).map(([a, t]) => `<button class="${x.a === a ? 'on ' + a : ''}" onclick="medAct(${i},'${a}')">${t}</button>`).join('')}</span></td>
+     <td style="width:34%">${['inc', 'dec', 'chg'].includes(x.a) ? `<input list="formulary" style="width:100%" placeholder="ขนาด/วิธีใช้ใหม่" value="${esc(x.t || '')}" oninput="medTxt(${i},this.value)">` : ''}</td></tr>`; }).join('') || '<tr><td class="mut">ไม่มีรายการยาในไฟล์ รพ.สต.</td></tr>'}</table>
+   ${p.star ? '<div class="sm mut">มีเครื่องหมาย (*****) ในช่องการรักษาของ รพ.สต.</div>' : ''}
+   ${p.notes.filter(n => !/ไม่มา|ย้าย|ติดเตียง|ติดบ้าน/.test(n)).length ? `<div class="sm mut">บันทึกจาก รพ.สต.: ${esc(p.notes.join(' · '))}</div>` : ''}
+   <div style="margin-top:8px"><b>เพิ่มยาใหม่</b>
+    ${o.add.map((a, i) => `<div class="row" style="margin-top:4px"><input list="formulary" style="flex:1" value="${esc(a)}" oninput="addTxt(${i},this.value)" placeholder="ชื่อยา (ขนาด) วิธีใช้"><button class="ghost" onclick="addRm(${i})">ลบ</button></div>`).join('')}
+    <button style="margin-top:4px" onclick="addNew()">+ เพิ่มยา</button></div>
+   <div class="row" style="margin-top:12px;gap:16px">
+    <label><input type="checkbox" ${o.plan.rpst ? 'checked' : ''} onchange="setPlan('rpst',this.checked)"> รับยาต่อ รพ.สต.</label>
+    <label><input type="checkbox" ${o.plan.ref ? 'checked' : ''} onchange="setPlan('ref',this.checked)"> ส่งพบแพทย์ รพ.</label>
+    ${isDM ? `<label><input type="checkbox" ${o.plan.rem ? 'checked' : ''} onchange="setPlan('rem',this.checked)"> เข้าโปรแกรม DM remission</label>` : ''}
+    <label>F/U lab ที่ รพ. <input list="labfu" style="width:200px" value="${esc(o.plan.labfu || '')}" oninput="setPlan('labfu',this.value)" placeholder="เช่น Cr 3 ด."></label>
+   </div>
+   <textarea rows="2" style="margin-top:8px" placeholder="หมายเหตุถึง รพ.สต. (เช่น นัดเจาะซ้ำ, แนะนำลดเค็ม)" oninput="setO('note',this.value)">${esc(o.note)}</textarea>
+   <div style="margin-top:8px"><span class="sm mut">ข้อความที่จะลงช่อง “วินิจฉัยโดยแพทย์” ใน Excel</span><div class="preview" id="pv">${esc(orderLines(p, o).join('\n'))}</div><div id="ow" style="margin-top:6px">${orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join('')}</div></div>
+  </div>
+  <div class="stick row" style="justify-content:flex-end">
+   ${o.status === 'done' ? `<button onclick="setStatus('pending')">ยกเลิกสถานะอ่านแล้ว</button>` : ''}
+   <button class="pri" onclick="doneNext()" title="Ctrl+Enter">✓ อ่านแล้ว & ถัดไป</button>
+  </div>
+  <datalist id="formulary">${FORMULARY.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+  <datalist id="labfu"><option value="Cr 3 ด."><option value="HbA1c 3 ด."><option value="FBS+HbA1c ยืนยัน DM"><option value="Lipid 3 ด."><option value="UACR 3 ด."><option value="K, Cr 2 สัปดาห์"></datalist>`;
+}
+function orderWarn(p, o) {
+  const W = [], eg = num(p.lab?.egfr), txt = [...p.meds.map((m, i) => (o.meds[i]?.a === 'stop' ? '' : (o.meds[i]?.t || m))), ...o.add].join(' | ');
+  const metInc = p.meds.some((m, i) => medClass(m).includes('met') && ['inc', 'chg'].includes(o.meds[i]?.a)) || o.add.some(a => medClass(a).includes('met'));
+  if (eg != null && eg < 30 && /mfm|metformin/i.test(txt)) W.push(`eGFR ${eg} <30 — ยังมี Metformin ในคำสั่ง`);
+  else if (eg != null && eg < 45 && metInc) W.push(`eGFR ${eg} <45 — Metformin ไม่ควรเกิน 1,000 มก./วัน`);
+  const c = new Set(txt.split('|').flatMap(medClass)); if (c.has('acei') && c.has('arb')) W.push('คำสั่งมีทั้ง ACEi และ ARB');
+  if (o.add.some(a => medClass(a).includes('statin')) && p.meds.some((m, i) => medClass(m).includes('statin') && o.meds[i]?.a !== 'stop')) W.push('เพิ่ม statin ซ้ำกับตัวเดิม — ควรตั้งตัวเดิมเป็น “เปลี่ยน/หยุด”');
+  return W;
+}
+function refreshPv() { const p = D.by[cur], o = getOrd(cur); const el = $('#pv'); if (el) el.textContent = orderLines(p, o).join('\n'); const w = $('#ow'); if (w) w.innerHTML = orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join(''); markDirty(); }
+function setO(k, v) { getOrd(cur)[k] = v; refreshPv(); }
+function setPlan(k, v) { getOrd(cur).plan[k] = v; refreshPv(); }
+function addDx(t) { const o = getOrd(cur); o.dx = o.dx ? (o.dx.includes(t) ? o.dx : o.dx.replace(/[,\s]+$/, '') + ', ' + t) : t; $('#oDx').value = o.dx; refreshPv(); }
+function medAct(i, a) { const o = getOrd(cur); o.meds[i] = {...(o.meds[i] || {}), a}; renderPatient(); markDirty(); renderList(); }
+function medTxt(i, t) { getOrd(cur).meds[i].t = t; refreshPv(); }
+function allKeep() { const o = getOrd(cur); o.meds = {}; renderPatient(); markDirty(); renderList(); }
+function addNew() { getOrd(cur).add.push(''); renderPatient(); markDirty(); }
+function addTxt(i, t) { getOrd(cur).add[i] = t; refreshPv(); }
+function addRm(i) { getOrd(cur).add.splice(i, 1); renderPatient(); markDirty(); renderList(); }
+function setStatus(s) { const o = getOrd(cur); o.status = s; o.readAt = s === 'done' ? new Date().toISOString() : null; o.by = S.settings.reader; markDirty(); renderList(); renderNav(); renderPatient(); }
+function doneNext() { const k = cur; setStatus('done'); const L = filtered(); const i = L.findIndex(p => p.key === k); const n = L.slice(i + 1).find(p => S.orders[p.key]?.status !== 'done') || L.find(p => S.orders[p.key]?.status !== 'done'); if (n) pick(n.key); else toast('อ่านครบทุกรายการในตัวกรองนี้แล้ว 🎉'); }
+function setSex() { const v = prompt('ระบุเพศ: M = ชาย, F = หญิง'); if (!/^[mf]$/i.test(v || '')) return; const p = D.by[cur]; p.sex = v.toUpperCase(); derive(p); renderPatient(); }
+document.addEventListener('keydown', e => {
+  if (page !== 'read' || !KEY) return;
+  if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doneNext(); }
+});
+
+/* ---------------- page: remission ---------------- */
+function renderRem() {
+  const st = S.settings;
+  const L = D.list.filter(p => p.rem && p.rem.cat);
+  const near = D.list.filter(p => p.rem && !p.rem.cat && !p.rem.ex.length && num(p.lab?.a1c) != null);
+  const row = p => { const r = S.rem[p.key] || {}; return `<tr><td><a href="#" onclick="go('read');pick('${p.key}');return false"><b>${esc(p.name)}</b></a><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี · ${esc(p.unit ? 'รพ.สต.' + p.unit : '')} ${p.moo ? 'ม.' + esc(p.moo) : ''}</span></td>
+    <td><span class="badge b-grn">${p.rem.cat === 'A' ? 'A ลด/หยุดยา' : 'B โปรแกรม'}</span></td>
+    <td>${esc(p.lab?.a1c ?? '–')}</td><td>${fmt(p.bmi, 1)}</td><td>${esc(p.lab?.egfr ?? '–')}</td><td class="sm">${esc(p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', ') || '–')}</td>
+    <td class="sm">${esc(p.rem.ok.join(' · '))}${p.rem.miss.length ? `<br><span class="mut">ขาด: ${esc(p.rem.miss.join(', '))}</span>` : ''}</td>
+    <td><label class="sm"><input type="checkbox" ${r.dur5 ? 'checked' : ''} onchange="setRem('${p.key}','dur5',this.checked)"> ≤5 ปี</label></td>
+    <td><select onchange="setRem('${p.key}','dec',this.value)"><option value="">— รอพิจารณา</option>${['ส่งเข้าโปรแกรม', 'ลดยาทดลอง + F/U HbA1c 3 ด.', 'ไม่ส่ง'].map(v => `<option ${r.dec === v ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`; };
+  $('#pg-rem').innerHTML = `
+  <div class="card" style="margin-bottom:12px"><h3>เกณฑ์คัดกรองเบื้องต้น <span class="sm mut">(ปรับได้ที่หน้า ⚙️ — แพทย์ตัดสินใจขั้นสุดท้าย)</span></h3>
+   <div class="sm"><b>A — พิจารณาลด/หยุดยา:</b> HbA1c &lt; ${st.remDeprescribeA1c}% ขณะใช้ยาเบาหวาน 1–${st.remMaxDrugs} ชนิด<br>
+   <b>B — เหมาะเข้าโปรแกรมปรับพฤติกรรมเข้มข้น:</b> HbA1c &lt; ${st.remA1cMax}%, ยาเบาหวาน ≤${st.remMaxDrugs} ชนิด, BMI ≥ ${st.remBmiMin}<br>
+   <b>ตัดออก:</b> ใช้ insulin, eGFR &lt; ${st.remEgfrMin}, อายุนอกช่วง ${st.remAgeMin}–${st.remAgeMax} ปี, ติดเตียง · <span class="mut">ระยะเวลาเป็นเบาหวาน ≤5 ปี ไม่มีในข้อมูล → ให้แพทย์ติ๊กยืนยัน</span><br>
+   <span class="mut">อ้างอิง: แนวทาง Remission Service กรมควบคุมโรค 2566 — ระยะสงบ = HbA1c &lt;6.5% ต่อเนื่อง ≥3 เดือน โดยไม่ใช้ยาลดน้ำตาล</span></div></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้เข้าเกณฑ์ ${L.length} ราย <span class="sm mut">(A ${L.filter(p => p.rem.cat === 'A').length} · B ${L.filter(p => p.rem.cat === 'B').length})</span></h3>
+   <button class="pri" onclick="exportRem()" ${L.length ? '' : 'disabled'}>📤 ส่งออกรายชื่อ Excel</button></div>
+  <div class="card" style="padding:0;overflow:auto"><table><tr><th>ผู้ป่วย</th><th>กลุ่ม</th><th>HbA1c</th><th>BMI</th><th>eGFR</th><th>ยาเบาหวาน</th><th>เหตุผล</th><th>DM</th><th>การตัดสินใจ</th></tr>${L.map(row).join('') || '<tr><td colspan="9" class="empty">ยังไม่มีผู้เข้าเกณฑ์</td></tr>'}</table></div>
+  ${near.length ? `<p class="sm mut" style="margin-top:10px">DM ที่ไม่ถูกตัดออกแต่ยังไม่เข้าเกณฑ์ ${near.length} ราย (HbA1c/จำนวนยา/BMI เกินเกณฑ์)</p>` : ''}`;
+}
+function setRem(k, f, v) { S.rem[k] = {...(S.rem[k] || {}), [f]: v}; markDirty(); }
+
+/* ---------------- page: dashboard ---------------- */
+function renderDash() {
+  const L = D.list.filter(p => !p.hxOnly), dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
+  const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  const bar = (t, a, b, c) => `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${t}</span><b>${a}/${b} (${pct(a, b)}%)</b></div><div class="bar"><i style="width:${pct(a, b)}%;${c ? 'background:' + c : ''}"></i></div></div>`;
+  const wl = a => a.filter(p => p.sbp), dmA = dm.filter(p => num(p.lab?.a1c) != null), dmL = dm.filter(p => num(p.lab?.ldl) != null), eg = L.filter(p => num(p.lab?.egfr) != null);
+  const units = {}; for (const p of L) { const u = (p.unit || '?') + (p.moo ? ' ม.' + p.moo : ''); units[u] = units[u] || {n: 0, done: 0, red: 0}; units[u].n++; if (S.orders[p.key]?.status === 'done') units[u].done++; if (p.nRed) units[u].red++; }
+  $('#pg-dash').innerHTML = `
+  <div class="grid" style="grid-template-columns:repeat(6,1fr);margin-bottom:12px">
+   ${stat('ผู้ป่วย (ไฟล์ รพ.สต.)', L.length)}${stat('DM', dm.length)}${stat('HT', ht.length)}${stat('อ่านแล้ว', L.filter(p => S.orders[p.key]?.status === 'done').length, 'var(--grn)')}${stat('มีปรับยา', L.filter(p => hasChange(p, S.orders[p.key])).length, 'var(--amb)')}${stat('เข้าเกณฑ์ Remission', L.filter(p => p.rem?.cat).length, 'var(--grn)')}
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+   <div class="card"><h3>ผลการควบคุมโรค</h3>
+    ${bar('HT: BP < 140/90', wl(ht).filter(p => p.sbp < 140 && p.dbp < 90).length, wl(ht).length)}
+    ${bar('DM: HbA1c < 7%', dmA.filter(p => num(p.lab.a1c) < 7).length, dmA.length)}
+    ${bar('DM: LDL < 100', dmL.filter(p => num(p.lab.ldl) < 100).length, dmL.length)}
+    ${bar('DM: BP < 130/80', wl(dm).filter(p => p.sbp < 130 && p.dbp < 80).length, wl(dm).length)}
+   </div>
+   <div class="card"><h3>ภาวะแทรกซ้อน / ปัญหาที่พบ</h3>
+    ${bar('eGFR < 60 (CKD 3+)', eg.filter(p => num(p.lab.egfr) < 60).length, eg.length, 'var(--red)')}
+    ${bar('Albuminuria/Proteinuria', L.filter(p => qPos(p.lab?.uma) || ['1+', '2+', '3+', '4+', 'pos'].includes(qual(p.lab?.ualb))).length, L.filter(p => p.lab).length, 'var(--red)')}
+    ${bar('HT: สงสัย DM รายใหม่ (FBS ≥126)', ht.filter(p => !p.dx.includes('DM') && num(p.lab?.fbs) >= 126).length, ht.filter(p => !p.dx.includes('DM')).length, 'var(--amb)')}
+    ${bar('ไม่มีผล lab', L.filter(p => !p.lab).length, L.length, 'var(--mut)')}
+    ${bar('สูบบุหรี่', L.filter(p => p.smoke).length, L.length, 'var(--amb)')}
+   </div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>ความคืบหน้าราย รพ.สต./หมู่</h3><table><tr><th>หน่วย</th><th>จำนวน</th><th>อ่านแล้ว</th><th>มีสัญญาณแดง</th></tr>
+   ${Object.entries(units).map(([u, x]) => `<tr><td>${esc(u)}</td><td>${x.n}</td><td>${x.done} (${pct(x.done, x.n)}%)</td><td>${x.red}</td></tr>`).join('')}</table></div>`;
+}
+
+/* ---------------- page: export ---------------- */
+function renderExport() {
+  $('#pg-export').innerHTML = `<div style="max-width:900px">
+  <div class="card"><h3>ส่งไฟล์ผลอ่านกลับ รพ.สต. (คงรูปแบบตารางเดิม)</h3>
+   <p class="sm mut">ระบบเปิดไฟล์ต้นฉบับของ รพ.สต. แล้วเขียนคำสั่งแพทย์ลงช่อง “วินิจฉัยโดยแพทย์” ของผู้ป่วยแต่ละราย พร้อมเพิ่มชีต “รายการปรับยา” สรุปเฉพาะรายที่มีการเปลี่ยนแปลง · ข้อความเตือนจากเกณฑ์ <b>ไม่</b>ถูกส่งออก</p>
+   <label class="sm"><input type="checkbox" id="xFix" checked> แก้ค่า lab ในตารางให้ตรง HosXP (ไฮไลต์สีเหลืองเฉพาะช่องที่แก้/เติม)</label><br>
+   <label class="sm"><input type="checkbox" id="xPend" checked> เขียนคำสั่งแพทย์เฉพาะรายที่กด “อ่านแล้ว” (แนะนำ)</label>
+   <div style="margin-top:10px">${S.files.map(f => { const n = D.list.filter(p => p.files.includes(f.id)); const done = n.filter(p => S.orders[p.key]?.status === 'done').length;
+     return `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><div><b>${esc(f.name)}</b><br><span class="sm mut">${n.length} ราย · อ่านแล้ว ${done}</span></div><button class="pri" onclick="exportRpst('${f.id}')">⬇ ดาวน์โหลด Excel</button></div>`; }).join('') || '<p class="mut">ยังไม่มีไฟล์ รพ.สต.</p>'}</div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>สำรองงาน / ย้ายเครื่อง</h3>
+   <p class="sm mut">ไฟล์สำรองถูกเข้ารหัสด้วยรหัสผ่านเดียวกับที่ใช้ปลดล็อก เปิดได้เฉพาะในระบบนี้</p>
+   <button onclick="backupVault()">💾 ดาวน์โหลดไฟล์สำรอง (.rkvault)</button></div></div>`;
+}
+async function exportRpst(fid) {
+  const f = S.files.find(x => x.id === fid); if (!f) return;
+  if (/\.xls$/i.test(f.name)) return alert('ไฟล์ .xls (รุ่นเก่า) ไม่รองรับการเขียนกลับแบบคงรูปแบบ — กรุณาบันทึกเป็น .xlsx แล้วนำเข้าใหม่');
+  const fix = $('#xFix').checked, onlyDone = $('#xPend').checked;
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64d(f.b64).buffer);
+  const yellow = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFFFF59D'}};
+  const changes = []; let nWrote = 0, nFix = 0;
+  for (const p of D.list.filter(x => x.files.includes(fid))) {
+    const o = S.orders[p.key]; const lines = o && (!onlyDone || o.status === 'done') ? orderLines(p, o) : [];
+    for (const s of p.src.filter(s => s.fileId === fid)) {
+      const ws = wb.getWorksheet(s.sheet); if (!ws) continue;
+      if (s.docCol != null && lines.length) {
+        const nrow = s.row1 - s.row0 + 1;
+        const parts = lines.length <= nrow ? lines : [...lines.slice(0, nrow - 1), lines.slice(nrow - 1).join(' / ')];
+        parts.forEach((t, i) => { const c = ws.getCell(s.row0 + 1 + i, s.docCol + 1); c.value = t; const sty = JSON.parse(JSON.stringify(c.style || {})); sty.font = {...(sty.font || {}), color: {argb: 'FF0D3B8C'}}; sty.alignment = {...(sty.alignment || {}), wrapText: false, vertical: 'top'}; c.style = sty; });
+        nWrote++;
+      }
+      if (fix && p.lab) for (const [k] of LABDEF) {
+        const col = s.cols['lab_' + k]; const hv = p.lab[k]; if (col == null || hv == null || str(hv) === '') continue;
+        const c = ws.getCell(s.row0 + 1, col + 1); const old = c.value && typeof c.value === 'object' && 'result' in c.value ? c.value.result : c.value;
+        const hn = num(hv), on = num(old);
+        const same = hn != null ? on != null && Math.abs(hn - on) < 0.011 : qual(old) === qual(hv);
+        if (!same) { c.value = hn != null ? hn : (qual(hv) || str(hv)); const sty = JSON.parse(JSON.stringify(c.style || {})); sty.fill = yellow; c.style = sty; nFix++; }
+      }
+    }
+    if (lines.length && (hasChange(p, o) || o.plan?.ref || o.plan?.labfu || o.plan?.rem)) changes.push([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, o.dx || '', orderLines(p, o).filter(l => !/^Dx:/.test(l)).join('\n')]);
+  }
+  const sh = wb.addWorksheet('รายการปรับยา');
+  sh.columns = [{header: 'ชีต', width: 14}, {header: 'HN', width: 13}, {header: 'ชื่อ-สกุล', width: 26}, {header: 'วินิจฉัย', width: 30}, {header: 'คำสั่งแพทย์', width: 60}];
+  changes.forEach(r => sh.addRow(r));
+  sh.getRow(1).font = {bold: true}; sh.eachRow(r => r.alignment = {wrapText: true, vertical: 'top'});
+  sh.addRow([]); sh.addRow(['', '', `อ่านผลโดย ${S.settings.reader || '................'}  วันที่ ${new Date().toLocaleDateString('th-TH')}`]);
+  const buf = await wb.xlsx.writeBuffer();
+  download(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), f.name.replace(/\.xlsx$/i, '') + `_ผลอ่านแพทย์_${todayStr()}.xlsx`);
+  toast(`ส่งออกแล้ว: เขียนคำสั่งแพทย์ ${nWrote} ราย · แก้ค่า lab ${nFix} ช่อง`, 3500);
+}
+async function exportRem() {
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('DM remission');
+  ws.columns = [['ลำดับ', 6], ['รพ.สต.', 12], ['หมู่', 6], ['HN', 12], ['ชื่อ-สกุล', 24], ['อายุ', 6], ['เพศ', 6], ['กลุ่ม', 16], ['HbA1c', 8], ['FBS', 7], ['BMI', 7], ['รอบเอว', 8], ['eGFR', 7], ['ยาเบาหวาน', 34], ['DM ≤5 ปี', 9], ['การตัดสินใจ', 24], ['ที่อยู่', 22]].map(([h, w]) => ({header: h, width: w}));
+  D.list.filter(p => p.rem?.cat).forEach((p, i) => { const r = S.rem[p.key] || {}; ws.addRow([i + 1, p.unit || '', p.moo || '', p.hxHn || p.hn, p.name, p.age, p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : '', p.rem.cat === 'A' ? 'A ลด/หยุดยา' : 'B โปรแกรม', num(p.lab?.a1c), num(p.lab?.fbs), p.bmi ? +p.bmi.toFixed(1) : null, p.waist, num(p.lab?.egfr), p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', '), r.dur5 ? '✓' : '', r.dec || '', p.address || '']); });
+  ws.getRow(1).font = {bold: true}; ws.views = [{state: 'frozen', ySplit: 1}];
+  download(new Blob([await wb.xlsx.writeBuffer()]), `DM_remission_${todayStr()}.xlsx`);
+}
+
+/* ---------------- page: settings ---------------- */
+function renderSet() {
+  const st = S.settings; const f = (k, t, step = 1) => `<label class="row" style="justify-content:space-between;margin:4px 0"><span>${t}</span><input type="number" step="${step}" style="width:90px" value="${st[k]}" onchange="setSet('${k}',+this.value)"></label>`;
+  $('#pg-set').innerHTML = `<div class="grid" style="grid-template-columns:1fr 1fr;max-width:1000px">
+  <div class="card"><h3>ผู้อ่านผล</h3><input style="width:100%" value="${esc(st.reader)}" placeholder="ชื่อแพทย์ผู้อ่านผล (แสดงท้ายไฟล์ส่งออก)" onchange="setSet('reader',this.value)">
+   <label class="sm" style="display:block;margin-top:8px"><input type="checkbox" ${st.maskCid ? 'checked' : ''} onchange="setSet('maskCid',this.checked)"> ซ่อนเลขบัตรประชาชน (แสดง 4 ตัวท้าย)</label></div>
+  <div class="card"><h3>เกณฑ์คัดกรอง DM Remission</h3>
+   ${f('remDeprescribeA1c', 'กลุ่ม A: HbA1c น้อยกว่า (%)', .1)}${f('remA1cMax', 'กลุ่ม B: HbA1c น้อยกว่า (%)', .1)}${f('remMaxDrugs', 'กลุ่ม B: ยาเบาหวานไม่เกิน (ชนิด)')}${f('remBmiMin', 'กลุ่ม B: BMI อย่างน้อย', .5)}
+   ${f('remEgfrMin', 'ตัดออกถ้า eGFR น้อยกว่า')}${f('remAgeMin', 'อายุต่ำสุด')}${f('remAgeMax', 'อายุสูงสุด')}</div>
+  <div class="card" style="grid-column:1/-1"><h3>🔐 มาตรการความปลอดภัยข้อมูล (PDPA)</h3><ul class="sm" style="margin:0;padding-left:18px;line-height:1.8">
+   <li><b>ไม่มีเซิร์ฟเวอร์เก็บข้อมูล</b> — หน้าเว็บบน GitHub Pages เป็นไฟล์ HTML นิ่ง ไฟล์ Excel ถูกอ่านและประมวลผลในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่มีการอัปโหลด</li>
+   <li><b>เข้ารหัสข้อมูลที่บันทึก</b> — งานทั้งหมดเก็บใน IndexedDB ของเบราว์เซอร์ เข้ารหัส AES-GCM 256 บิต คีย์สร้างจากรหัสผ่าน (PBKDF2 310,000 รอบ) · รหัสผ่านไม่ถูกเก็บที่ใด</li>
+   <li><b>ล็อกอัตโนมัติ</b> เมื่อไม่มีการใช้งาน ${IDLE_MIN} นาที และล้างข้อมูลออกจากหน่วยความจำ</li>
+   <li><b>ไลบรารีภายนอก</b> โหลดพร้อมตรวจ Subresource Integrity (SRI) ป้องกันโค้ดถูกแก้ไข · ไม่มี analytics/tracking</li>
+   <li><b>ป้องกัน XSS</b> — ข้อความทุกช่องจากไฟล์ถูก escape ก่อนแสดงผล</li>
+   <li>ใช้บนเครื่อง PC ของโรงพยาบาล · ไม่ควรใช้บนเครื่องสาธารณะ · ไฟล์ Excel ที่ส่งออกเป็นข้อมูลส่วนบุคคล ควรส่ง รพ.สต. ผ่านช่องทางที่ปลอดภัย</li></ul>
+   <div class="row" style="margin-top:10px"><button onclick="backupVault()">💾 สำรองข้อมูล (เข้ารหัส)</button><button onclick="changePw()">เปลี่ยนรหัสผ่าน</button><button onclick="wipeAll()" style="color:var(--red)">🗑 ลบข้อมูลทั้งหมดในเครื่องนี้</button></div></div>
+  <div class="card" style="grid-column:1/-1"><h3>หมายเหตุเกณฑ์ทางคลินิกที่ใช้แจ้งเตือน</h3><div class="sm mut">BP เป้า &lt;140/90 (DM &lt;130/80 ถ้าทนได้) · HbA1c &lt;7% · FBS DM 80–130 · LDL DM &lt;100 · eGFR จัด stage ตาม KDIGO · Metformin: eGFR 30–44 ไม่เกิน 1,000 มก./วัน, &lt;30 หยุด · ผู้ไม่เป็น DM: FBS ≥126 สงสัย DM, 100–125 IFG · Thai CV risk ใช้สูตร Rama-EGAT (เอว/ส่วนสูง เมื่อไม่มี TC) เฉพาะอายุ 35–70 ปี — <b>ควรตรวจทานสูตรกับเครื่องคำนวณของรามาธิบดีก่อนใช้จริง</b></div></div></div>`;
+}
+function setSet(k, v) { S.settings[k] = v; for (const p of D.list) derive(p); markDirty(); renderNav(); }
+async function changePw() {
+  const a = prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)'); if (!a) return; if (a.length < 8) return alert('สั้นเกินไป');
+  if (prompt('ยืนยันรหัสผ่านใหม่') !== a) return alert('ไม่ตรงกัน');
+  SALT = crypto.getRandomValues(new Uint8Array(16)); KEY = await deriveKey(a, SALT); await saveNow(); toast('เปลี่ยนรหัสผ่านแล้ว');
+}
+
+/* ---------------- demo data (สมมติ) ---------------- */
+function loadDemo() {
+  const meds = [['Enaril (5) 1*2', 'Amlo (5) 1*1'], ['Amlo (10) 1*1', 'Simvas (20) 1hs'], ['Losartan (50) 1*1', 'HCTZ (25) 1*1'], ['Enaril (20) 1*2', 'Atenolol (50) 1*1', 'Simvas (20) 1hs']];
+  const dmMeds = [['MFM(500) 1*2', 'Enaril(5) 1*2', 'Simvas (20) 1 hs'], ['MFM(500) 1*1'], ['MFM(500) 2*2', 'Glipizide (5) 1*2', 'Amlo(5) 1*1'], ['MFM(500) 1*2', 'Glipizide (5) 1*1', 'Pioglitazone (30) 1*1', 'Simvas (20) 1 hs']];
+  const fn = ['สมชาย', 'สมหญิง', 'บุญมา', 'คำแก้ว', 'จันทร์เพ็ญ', 'ประเสริฐ', 'ทองดี', 'แสงเดือน', 'มานพ', 'บัวคำ', 'สุนทร', 'ศรีนวล'];
+  const ln = ['ใจดี', 'มีสุข', 'ทองคำ', 'แสนดี', 'วงศ์ไทย', 'รักษ์ดี'];
+  const mkCid = i => { const b = '9' + String(990000000000 + i * 7919).slice(-11); let s = 0; for (let j = 0; j < 12; j++) s += +b[j] * (13 - j); return b + ((11 - s % 11) % 10); };
+  const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+  const hdrHT = [['แบบฟอร์มรายงานผลการตรวจร่างกายประจำปี ผู้ป่วยโรคความดันโลหิตสูง หมู่ที่ 9 (ตัวอย่างสมมติ)'], ['โรงพยาบาลส่งเสริมสุขภาพตำบลตัวอย่าง อำเภอร้องกวาง จังหวัดแพร่'],
+    ['ลำดับ', 'HN', 'ID code', 'ชื่อ - สกุล', 'อายุ', 'BW', 'สส.', 'เอว', 'BP visit1', 'BP visit2', null, 'Pulse', 'ผลการตรวจเลือดและปัสสาวะ', null, null, null, null, null, null, 'การรักษาปัจจุบัน', 'ดื่มแอลกอฮอล์', 'สูบบุหรี่', 'วินิฉัยโดยแพทย์'],
+    [null, 'รพช.', null, null, '(ปี)', 'Kgs.', 'cm.', 'cm.', null, 'Rt.', 'Lt.', null, 'FBS', 'LDL', 'Cr', 'eGFR', 'U.alb', 'U.sugar', 'Uric', null, null, null, null]];
+  const hdrDM = JSON.parse(JSON.stringify(hdrHT)); hdrDM[0][0] = hdrDM[0][0].replace('ความดันโลหิตสูง', 'เบาหวาน');
+  hdrDM[2] = ['ลำดับ', 'HN', 'ID code', 'ชื่อ - สกุล', 'อายุ', 'BW', 'สส.', 'เอว', 'BP visit1', 'BP visit2', null, 'Pulse', 'ผลการตรวจเลือดและปัสสาวะ', null, null, null, null, null, null, null, null, 'การรักษาปัจจุบัน', 'ดื่มแอลกอฮอล์', 'สูบบุหรี่', 'วินิฉัยโดยแพทย์'];
+  hdrDM[3] = [null, 'รพช.', null, null, '(ปี)', 'Kgs.', 'cm.', 'cm.', null, 'Rt.', 'Lt.', null, 'FBS', 'LDL', 'Cr', 'eGFR', 'U.alb', 'U.sugar', 'UMA', 'HBA1C', 'Uric', null, null, null, null];
+  const ht = [...hdrHT], dm = [...hdrDM], hx = [['no', 'vstdate', 'hn', 'cid', 'ptname', 'FBS', 'LDL', 'Creatinine', 'eGFR', 'Urine_Albumin', 'Urine_Sugar', 'UMA', 'HbA1C', 'UricAcid']];
+  let n = 0;
+  const add = (isDM, i) => {
+    n++; const sx = i % 2 ? 'นาย' : 'นาง'; const name = `${sx}${fn[n % fn.length]} ${ln[n % ln.length]}`; const cid = mkCid(n), hn = String(460000000 + n * 37);
+    const ag = rnd(45, 82), w = rnd(45, 85), h = rnd(148, 172), wa = rnd(72, 104), m = (isDM ? dmMeds : meds)[n % 4];
+    const sbp = () => rnd(112, 158), dbp = () => rnd(64, 94);
+    const fbs = isDM ? rnd(95, 190) : rnd(82, 132), ldl = rnd(65, 175), cr = +(0.5 + Math.random() * 1.4).toFixed(2), eg = +Math.max(22, 125 - ag * 0.6 - cr * 25).toFixed(2), a1c = isDM ? +(5.6 + Math.random() * 4).toFixed(1) : null;
+    const ua = ['negative', 'negative', 'trace', '1+'][rnd(0, 3)];
+    const T = isDM ? dm : ht, W = isDM ? 25 : 23;
+    const r0 = Array(W).fill(null); Object.assign(r0, {0: n, 1: hn, 2: cid, 3: name, 4: ag, 5: w, 6: h, 7: wa, 8: `${sbp()}/${dbp()}`, 11: rnd(58, 96), 12: fbs + (n % 5 === 0 ? 10 : 0), 13: ldl, 14: cr, 15: eg, 16: 'neg', 17: 'neg'});
+    if (isDM) { r0[18] = 'neg'; r0[19] = a1c; r0[21] = m[0]; r0[22] = n % 4 === 0 ? '/' : null; r0[23] = n % 5 === 0 ? '/' : null; } else { r0[19] = m[0]; r0[20] = n % 4 === 0 ? '/' : null; r0[21] = n % 5 === 0 ? '/' : null; }
+    T.push(r0);
+    for (let k = 1; k < Math.max(3, m.length); k++) { const r = Array(W).fill(null); if (k === 1) r[3] = `หมู่ที่ 9 ต.ตัวอย่าง`; if (k < 3) { r[8] = `${sbp()}/${dbp()}`; r[11] = rnd(58, 96); } r[isDM ? 21 : 19] = m[k] || null; T.push(r); }
+    T.push(Array(W).fill(null));
+    if (n % 9 !== 0) hx.push([n, new Date(2026, 10, 16), hn, cid, name, String(fbs), String(ldl), String(cr), String(eg), ua, 'negative', isDM ? 'Negative' : null, isDM ? String(a1c) : null, null]);
+  };
+  for (let i = 0; i < 12; i++) add(false, i); for (let i = 0; i < 10; i++) add(true, i);
+  const wb = XLSX.utils.book_new(); const s1 = XLSX.utils.aoa_to_sheet(ht), s2 = XLSX.utils.aoa_to_sheet(dm);
+  s1['!merges'] = [{s: {r: 2, c: 9}, e: {r: 2, c: 10}}, {s: {r: 2, c: 12}, e: {r: 2, c: 18}}]; s2['!merges'] = [{s: {r: 2, c: 9}, e: {r: 2, c: 10}}, {s: {r: 2, c: 12}, e: {r: 2, c: 20}}];
+  XLSX.utils.book_append_sheet(wb, s1, 'ม.9'); XLSX.utils.book_append_sheet(wb, s2, 'เบาหวานม.9');
+  const wb2 = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet(hx), 'hosxp');
+  S.files.push({id: 'demo1', name: 'ตัวอย่าง-รพสต-ม9.xlsx', b64: XLSX.write(wb, {type: 'base64', bookType: 'xlsx'})});
+  S.hx.push({id: 'demo2', name: 'ตัวอย่าง-hosxp.xlsx', b64: XLSX.write(wb2, {type: 'base64', bookType: 'xlsx'})});
+  rebuild(); markDirty(); renderImport(); renderNav(); toast('โหลดข้อมูลตัวอย่าง (สมมติ) แล้ว');
+}
+
+/* ---------------- boot ---------------- */
+if (!window.crypto?.subtle) document.body.innerHTML = '<p style="padding:30px">เบราว์เซอร์นี้ไม่รองรับการเข้ารหัส (ต้องเปิดผ่าน https)</p>';
+else if (!window.XLSX || !window.ExcelJS) { document.addEventListener('DOMContentLoaded', () => { $('#lockMsg').textContent = 'โหลดไลบรารีไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ต'; }); bootLock(); }
+else bootLock();
+</script>
+</body>
+</html>
