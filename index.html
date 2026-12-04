@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.4 (prototype) · 3 ธ.ค. 2569';
+const VERSION = 'v0.1.5 (prototype) · 4 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -291,6 +291,9 @@ const normHN = v => digits(v).replace(/^0+/, '');
 function cidValid(c) { if (!/^\d{13}$/.test(c)) return false; let s = 0; for (let i = 0; i < 12; i++) s += +c[i] * (13 - i); return (11 - s % 11) % 10 === +c[12]; }
 const PREFIX = /^(นางสาว|นาง|นาย|น\.ส\.|ด\.ช\.|ด\.ญ\.|เด็กชาย|เด็กหญิง|(?:[ก-ฮ]{1,3}\.){1,4})\s*/;
 const bareName = n => str(n).replace(PREFIX, '').replace(/\s+/g, '');
+const nameTok = n => str(n).replace(/\*.*$/, '').replace(PREFIX, '').trim().split(/\s+/).filter(t => t.length >= 2);
+function nameClose(a, b) { if (!str(a) || !str(b)) return false; if (bareName(a) === bareName(b)) return true; const A = nameTok(a), B = nameTok(b); return !!A[0] && A[0] === B[0]; } // ชื่อต้นตรง (นามสกุลซ้ำกันในครอบครัวได้)
+const hnEq = (a, b) => { const x = normHN(a), y = normHN(b); return !!x && x === y; };
 function sexOf(n) { n = str(n); if (/^(นาย|ด\.ช|เด็กชาย|mr\b)/i.test(n)) return 'M'; if (/^(นาง|น\.ส|ด\.ญ|เด็กหญิง|mrs|miss|ms)/i.test(n)) return 'F'; return null; }
 function qual(v) { const s = str(v).toLowerCase().replace(/\s/g, ''); if (!s) return null; if (/^(neg|negative|-|ลบ|n)$/.test(s)) return 'neg'; if (/^tr/.test(s)) return 'trace'; const m = s.match(/^\+?(\d)\+?$/); if (m) return m[1] + '+'; if (/^pos|positive|\+$/.test(s)) return 'pos'; return s; }
 const qPos = v => { const q = qual(v); return q && q !== 'neg'; };
@@ -496,8 +499,21 @@ function rebuild() {
   const hxOnly = [];
   for (const h of hxRows) {
     let p = null, how = '';
-    if (h.cid && byCid[h.cid]) { p = byCid[h.cid]; how = 'CID'; }
-    else if (h.hn && byHn[normHN(h.hn)]) { p = byHn[normHN(h.hn)]; how = 'HN'; }
+    const rpN = x => x.rpName || x.name;
+    const cC = h.cid && byCid[h.cid], cH = h.hn && byHn[normHN(h.hn)], cN = h.name && byName[bareName(h.name)];
+    if (cC) {
+      // CID ตรง — ตรวจซ้ำว่าชื่อหรือ HN ตรงด้วย (กัน HOSxP ลงเลขบัตรผิดคน)
+      const ok = cC.hxOnly || !h.name || nameClose(rpN(cC), h.name) || hnEq(cC.hn, h.hn);
+      if (ok) { p = cC; how = 'CID'; }
+      else {
+        const alt = [cH, cN].find(x => x && x !== cC && (nameClose(rpN(x), h.name) || hnEq(x.hn, h.hn)));
+        const msg = `HosXP: ${h.name} HN ${h.hn} มีเลขบัตร ${h.cid} ซึ่งตรงกับ ${rpN(cC)} ในไฟล์ รพ.สต. — เลขบัตรในไฟล์ รพ.สต. น่าจะผิด (ยึดตาม HOSxP) แจ้ง รพ.สต. แก้`;
+        cC.conflict = (cC.conflict || []).concat(msg);
+        if (alt) { p = alt; how = 'HN+ชื่อ (CID ไม่ตรง)'; alt.conflict = (alt.conflict || []).concat(msg); }
+        else { p = cC; how = 'CID (ชื่อ/HN ไม่ตรง)'; }
+      }
+    }
+    else if (cH) { p = cH; how = 'HN'; }
     else {
       const nh = normHN(h.hn);
       const cand = Object.values(P).find(x => { const a = normHN(x.hn); return a.length >= 5 && nh.length >= 5 && (a.endsWith(nh) || nh.endsWith(a)) && bareName(x.name) === bareName(h.name); });
@@ -552,6 +568,7 @@ function derive(p) {
   const fbs = v('fbs'), a1c = v('a1c'), ldl = v('ldl'), egfr = v('egfr'), cr = v('cr'), uric = v('uric');
   const st_ = {}; // per-lab status colour
   p.dxs = []; // diagnosis suggestions
+  for (const c of (p.conflict || [])) A.push(['red', 'เลขบัตรไม่ตรงคน: ' + c]);
   if (!p.lab) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
   else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
   if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
