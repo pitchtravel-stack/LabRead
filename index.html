@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.5 (prototype) · 4 ธ.ค. 2569';
+const VERSION = 'v0.1.6 (prototype) · 4 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -471,23 +471,37 @@ function parseHx(fileRec) {
 
 /* ---------------- build merged patient list ---------------- */
 function rebuild() {
-  const P = {}, byCid = {}, byHn = {}, byName = {};
+  const P = {}, byCid = {}, byHn = {}, byName = {}, byFileName = {};
   const fileInfo = {};
   for (const f of S.files) {
     let res; try { res = parseRpstFile(f); } catch (e) { fileInfo[f.id] = {err: String(e)}; continue; }
     fileInfo[f.id] = {name: f.name, sheets: res.sheets, n: res.recs.length, unit: (res.sheets.find(s => s.unit) || {}).unit || ''};
     for (const r of res.recs) {
       const ck = r.cid.length === 13 ? r.cid : '';
-      let p = (ck && byCid[ck]) || (!ck && r.hn && byHn[normHN(r.hn)]);
+      // ชีตต่าง ๆ ของคนเดียวกัน: CID ก่อน → HN → ชื่อในไฟล์เดียวกัน (กัน CID พิมพ์ผิด/ไม่มี HN ในบางชีต)
+      const cidOk2 = x => !ck || !x.cid || x.cid.length !== 13 || x.cid === ck;
+      const hnOk2 = x => !r.hn || !x.hn || hnEq(x.hn, r.hn);
+      let p = (ck && byCid[ck]) || null;
+      if (!p && r.hn) { const x = byHn[normHN(r.hn)]; if (x && cidOk2(x)) p = x; }
+      if (!p) { const x = byFileName[r.fileId + '|' + bareName(r.name)]; const body = x => x.age != null && x.age === r.age && ((x.bw != null && x.bw === r.bw) || (x.ht != null && x.ht === r.ht));
+        if (x && hnOk2(x) && ((cidOk2(x) && (x.age == null || r.age == null || Math.abs(x.age - r.age) <= 1)) || body(x))) p = x; }
+      if (p && r.cid && p.cid !== r.cid) {
+        const bad = c => c.length !== 13 || !cidValid(c);
+        const msg = `เลขบัตรใน รพ.สต. ไม่ตรงกันระหว่างชีต: ${p.cid || '(ว่าง)'} / ${r.cid}`;
+        p.cidMis = msg;
+        if (bad(p.cid) && !bad(r.cid)) { p.cid = r.cid; p.cidOk = true; } else if (r.cid.length === 13) byCid[r.cid] = byCid[r.cid] || p; // ให้ HosXP จับคู่ได้ทั้งสองเลข
+      }
+      if (p) { if (!p.hn && r.hn) p.hn = r.hn; if (p.cid.length === 13) byCid[p.cid] = byCid[p.cid] || p; if (p.hn) byHn[normHN(p.hn)] = byHn[normHN(p.hn)] || p; }
       if (!p) {
         const key = ck ? 'C' + ck : r.hn ? 'H' + normHN(r.hn) : 'N' + bareName(r.name);
         p = P[key] = {key, cid: r.cid, cidOk: cidValid(r.cid), hn: r.hn, name: r.name, sex: sexOf(r.name), age: r.age, bw: r.bw, ht: r.ht, waist: r.waist,
           dx: new Set(), src: [], bp1: [], bp2: [], pulse: [], meds: [], notes: [], address: r.address, star: false, alc: null, smoke: null, rpstLab: {}, dtx: [], files: new Set(), unit: r.unit, moo: r.moo};
         if (ck) byCid[ck] = p; if (r.hn) byHn[normHN(r.hn)] = p; byName[bareName(r.name)] = p;
       }
+      byFileName[r.fileId + '|' + bareName(r.name)] = byFileName[r.fileId + '|' + bareName(r.name)] || p;
       p.dx.add(r.dx); p.src.push(r); p.files.add(r.fileId);
       for (const k of ['age', 'bw', 'ht', 'waist']) if (p[k] == null) p[k] = r[k];
-      if (!p.bp1.length) p.bp1 = r.bp1; if (!p.bp2.length) p.bp2 = r.bp2; if (!p.pulse.length) p.pulse = r.pulse;
+      if (r.bp1.length > p.bp1.length) p.bp1 = r.bp1; if (!p.bp2.length) p.bp2 = r.bp2; if (!p.pulse.length) p.pulse = r.pulse;
       for (const md of r.meds) if (!p.meds.some(x => x.replace(/\s/g, '').toLowerCase() === md.replace(/\s/g, '').toLowerCase())) p.meds.push(md);
       for (const n of r.notes) if (!p.notes.includes(n)) p.notes.push(n);
       p.star = p.star || r.star; p.alc = p.alc || r.alc; p.smoke = p.smoke || r.smoke; p.dlp = p.dlp || r.dlp; if (r.allergy && !p.allergy) p.allergy = r.allergy; if (!p.moo && r.moo) p.moo = r.moo;
@@ -569,6 +583,7 @@ function derive(p) {
   const st_ = {}; // per-lab status colour
   p.dxs = []; // diagnosis suggestions
   for (const c of (p.conflict || [])) A.push(['red', 'เลขบัตรไม่ตรงคน: ' + c]);
+  if (p.cidMis) A.push(['amb', p.cidMis + ' — รวมเป็นคนเดียวกันด้วย HN/ชื่อ']);
   if (!p.lab) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
   else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
   if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
