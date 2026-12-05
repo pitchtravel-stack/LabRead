@@ -161,7 +161,7 @@ header .ttl{font-weight:600;font-size:17px}
      <div class="row">
       <select id="fStatus" onchange="renderList()" style="flex:1">
        <option value="all">ทั้งหมด</option><option value="pending">ยังไม่อ่าน</option><option value="done">อ่านแล้ว</option>
-       <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="rem">เข้าเกณฑ์ Remission</option><option value="change">มีปรับยา</option>
+       <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="rem">เข้า DM remission (แพทย์เลือก)</option><option value="remg">guide แนะนำ Remission</option><option value="change">มีปรับยา</option>
       </select>
       <select id="fDx" onchange="renderList()"><option value="">DM+HT</option><option value="DM">DM</option><option value="HT">HT</option></select>
      </div>
@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.6 (prototype) · 4 ธ.ค. 2569';
+const VERSION = 'v0.1.7 (prototype) · 5 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -254,7 +254,7 @@ async function createVault() {
 }
 async function unlock() {
   const pw = $('#pw').value; $('#lockMsg').textContent = 'กำลังถอดรหัส…';
-  try { S = await openSealed(await IDB.get('vault'), pw); S.settings = {...DEF_SET, ...(S.settings || {})}; $('#pw').value = ''; $('#lockMsg').textContent = ''; enterApp(); }
+  try { S = await openSealed(await IDB.get('vault'), pw); S.settings = {...DEF_SET, ...(S.settings || {})}; S.rem = S.rem || {}; migrate(); $('#pw').value = ''; $('#lockMsg').textContent = ''; enterApp(); }
   catch (e) { KEY = null; $('#lockMsg').textContent = 'รหัสผ่านไม่ถูกต้อง'; }
 }
 async function restoreVault(file) {
@@ -263,7 +263,7 @@ async function restoreVault(file) {
     const rec = JSON.parse(await file.text());
     if (!rec.ct || !rec.salt) throw 0;
     const pw = prompt('ใส่รหัสผ่านของไฟล์สำรองนี้'); if (!pw) return;
-    S = await openSealed(rec, pw); S.settings = {...DEF_SET, ...(S.settings || {})};
+    S = await openSealed(rec, pw); S.settings = {...DEF_SET, ...(S.settings || {})}; S.rem = S.rem || {}; migrate();
     await saveNow(); enterApp(); toast('กู้คืนข้อมูลสำเร็จ');
   } catch (e) { $('#lockMsg').textContent = 'กู้คืนไม่สำเร็จ: ไฟล์ไม่ถูกต้องหรือรหัสผ่านผิด'; }
 }
@@ -716,6 +716,12 @@ function orderLines(p, o) {
   if (o.note) L.push(o.note.trim());
   return L;
 }
+const remSel = p => !!S.orders[p.key]?.plan?.rem;   // นับเฉพาะที่แพทย์ติ๊กเลือกเอง — ไม่นับจาก guide
+function migrate() {   // v0.1.7: ค่า 'ส่งเข้าโปรแกรม/ไม่ส่ง' เดิมในหน้า Remission → ย้ายเป็นการเลือกของแพทย์ (plan.rem)
+  for (const [k, r] of Object.entries(S.rem || {})) {
+    if (r.dec === 'ส่งเข้าโปรแกรม' || r.dec === 'ไม่ส่ง') { const o = S.orders[k] || (S.orders[k] = {status: 'pending', dx: '', meds: {}, add: [], plan: {rpst: true, ref: false, rem: false, labfu: ''}, note: ''}); o.plan = o.plan || {}; o.plan.rem = r.dec === 'ส่งเข้าโปรแกรม'; r.dec = ''; }
+  }
+}
 const hasChange = (p, o) => o && (o.add.some(a => str(a)) || Object.values(o.meds).some(x => x.a && x.a !== 'keep'));
 
 /* ---------------- navigation ---------------- */
@@ -725,7 +731,7 @@ const PAGES = [
 ];
 function renderNav() {
   const n = D ? D.list.length : 0, done = D ? D.list.filter(p => S.orders[p.key]?.status === 'done').length : 0;
-  const rem = D ? D.list.filter(p => p.rem?.cat).length : 0;
+  const rem = D ? D.list.filter(remSel).length : 0;
   $('#nav').innerHTML = PAGES.map(([k, ic, t]) => `<button class="${page === k ? 'on' : ''}" onclick="go('${k}')">${ic} ${t}${k === 'read' && n ? `<span class="cnt">${done}/${n}</span>` : ''}${k === 'rem' && rem ? `<span class="cnt">${rem}</span>` : ''}</button>`).join('');
 }
 function go(k) {
@@ -797,7 +803,8 @@ function filtered() {
     if (fs === 'done' && o?.status !== 'done') return false;
     if (fs === 'red' && !p.nRed) return false;
     if (fs === 'nolab' && p.lab) return false;
-    if (fs === 'rem' && !p.rem?.cat) return false;
+    if (fs === 'rem' && !remSel(p)) return false;
+    if (fs === 'remg' && !p.rem?.cat) return false;
     if (fs === 'change' && !hasChange(p, o)) return false;
     if (q && !(p.name.toLowerCase().includes(q) || str(p.hn).includes(q) || str(p.hxHn).includes(q) || p.cid.endsWith(q))) return false;
     return true;
@@ -810,7 +817,7 @@ function renderList() {
     const o = S.orders[p.key], done = o?.status === 'done';
     return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี</span></div>
     <div style="text-align:right">${done ? '<span class="done">✓</span>' : ''}<br>${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')}</div>
-    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${p.rem?.cat ? '<span class="badge b-grn">Remission</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
+    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
   }).join('') || '<div class="empty">ไม่พบรายการ</div>';
 }
 function pick(k) { cur = k; renderList(); renderPatient(); $('#pview').scrollTop = 0; }
@@ -852,7 +859,7 @@ function renderPatient() {
     <span class="mut">Thai CV risk</span><b>${p.cv ? `<span class="v-${p.cv.col}">${fmt(p.cv.pct, 1)}% · ${p.cv.lv}</span><br><span class="sm mut">${p.cv.method}${p.cv.capped ? ` · อายุ ${p.age} ปี คำนวณที่ 70 (ค่าจริงอาจสูงกว่า)` : ''}${p.cv.smokeKnown ? '' : ' · ไม่มีข้อมูลบุหรี่ คิดเป็นไม่สูบ'}</span>` : `<span class="mut sm">– ${!p.age || p.age < 35 ? 'อายุ <35 ปี' : !p.sbp ? 'ไม่มี BP' : !p.sex ? 'ไม่ทราบเพศ' : 'ไม่มีรอบเอว/ส่วนสูง หรือ TC'}</span>`}</b>
     <span class="mut">ยาเบาหวาน</span><b>${p.dmDrugs} ชนิด</b>
     <span class="mut">กลุ่มยา</span><b class="sm">${[...p.cls].map(k => MEDLBL[k]).join(', ') || '–'}</b>
-    ${isDM ? `<span class="mut">DM Remission</span><b>${rem.cat === 'A' ? '<span class="badge b-grn">A: พิจารณาลด/หยุดยา</span>' : rem.cat === 'B' ? '<span class="badge b-grn">B: เหมาะเข้าโปรแกรม</span>' : `<span class="sm mut">ไม่เข้าเกณฑ์${rem.ex.length ? ' — ' + esc(rem.ex.join(', ')) : ''}</span>`}</b>` : ''}
+    ${isDM ? `<span class="mut">DM Remission (guide)</span><b>${rem.cat === 'A' ? '<span class="badge b-grn">A: พิจารณาลด/หยุดยา</span>' : rem.cat === 'B' ? '<span class="badge b-grn">B: เหมาะเข้าโปรแกรม</span>' : `<span class="sm mut">ไม่เข้าเกณฑ์${rem.ex.length ? ' — ' + esc(rem.ex.join(', ')) : ''}</span>`}</b>` : ''}
    </div></div>
   </div>
   <div class="card" style="margin-top:12px"><h3>สิ่งที่ควรพิจารณา <span class="sm mut">(ตามเกณฑ์ — ใช้ประกอบการตัดสินใจของแพทย์ ไม่ส่งออกไปใน Excel)</span></h3>
@@ -897,7 +904,7 @@ function orderWarn(p, o) {
 }
 function refreshPv() { const p = D.by[cur], o = getOrd(cur); const el = $('#pv'); if (el) el.textContent = orderLines(p, o).join('\n'); const w = $('#ow'); if (w) w.innerHTML = orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join(''); markDirty(); }
 function setO(k, v) { getOrd(cur)[k] = v; refreshPv(); }
-function setPlan(k, v) { getOrd(cur).plan[k] = v; refreshPv(); }
+function setPlan(k, v) { getOrd(cur).plan[k] = v; refreshPv(); if (k === 'rem') { renderNav(); renderList(); } }
 function addDx(t) { const o = getOrd(cur); o.dx = o.dx ? (o.dx.includes(t) ? o.dx : o.dx.replace(/[,\s]+$/, '') + ', ' + t) : t; $('#oDx').value = o.dx; refreshPv(); }
 function medAct(i, a) { const o = getOrd(cur); o.meds[i] = {...(o.meds[i] || {}), a}; renderPatient(); markDirty(); renderList(); }
 function medTxt(i, t) { getOrd(cur).meds[i].t = t; refreshPv(); }
@@ -918,25 +925,32 @@ document.addEventListener('keydown', e => {
 /* ---------------- page: remission ---------------- */
 function renderRem() {
   const st = S.settings;
-  const L = D.list.filter(p => p.rem && p.rem.cat);
+  const sel = D.list.filter(remSel);                                   // นับ/ส่งออกเฉพาะรายที่แพทย์ติ๊กเลือก
+  const sug = D.list.filter(p => p.rem && p.rem.cat && !remSel(p));    // guide แนะนำ — ยังไม่นับ
   const near = D.list.filter(p => p.rem && !p.rem.cat && !p.rem.ex.length && num(p.lab?.a1c) != null);
-  const row = p => { const r = S.rem[p.key] || {}; return `<tr><td><a href="#" onclick="go('read');pick('${p.key}');return false"><b>${esc(p.name)}</b></a><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี · ${esc(p.unit ? 'รพ.สต.' + p.unit : '')} ${p.moo ? 'ม.' + esc(p.moo) : ''}</span></td>
-    <td><span class="badge b-grn">${p.rem.cat === 'A' ? 'A ลด/หยุดยา' : 'B โปรแกรม'}</span></td>
-    <td>${esc(p.lab?.a1c ?? '–')}</td><td>${fmt(p.bmi, 1)}</td><td>${esc(p.lab?.egfr ?? '–')}</td><td class="sm">${esc(p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', ') || '–')}</td>
-    <td class="sm">${esc(p.rem.ok.join(' · '))}${p.rem.miss.length ? `<br><span class="mut">ขาด: ${esc(p.rem.miss.join(', '))}</span>` : ''}</td>
-    <td><label class="sm"><input type="checkbox" ${r.dur5 ? 'checked' : ''} onchange="setRem('${p.key}','dur5',this.checked)"> ≤5 ปี</label></td>
-    <td><select onchange="setRem('${p.key}','dec',this.value)"><option value="">— รอพิจารณา</option>${['ส่งเข้าโปรแกรม', 'ลดยาทดลอง + F/U HbA1c 3 ด.', 'ไม่ส่ง'].map(v => `<option ${r.dec === v ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`; };
+  const dmMeds = p => esc(p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', ') || '–');
+  const gBadge = p => p.rem?.cat ? `<span class="badge b-grn">${p.rem.cat === 'A' ? 'A ลด/หยุดยา' : 'B โปรแกรม'}</span>` : '<span class="badge" title="ไม่เข้าเกณฑ์ guide — แพทย์เลือกเอง">แพทย์เลือก</span>';
+  const why = p => p.rem ? `${esc(p.rem.ok.join(' · '))}${p.rem.miss.length ? `<br><span class="mut">ขาด: ${esc(p.rem.miss.join(', '))}</span>` : ''}${!p.rem.cat && p.rem.ex.length ? `<br><span class="mut">guide: ${esc(p.rem.ex.join(', '))}</span>` : ''}` : '';
+  const row = (p, on) => { const r = S.rem[p.key] || {}; return `<tr><td><label><input type="checkbox" ${on ? 'checked' : ''} onchange="setRemSel('${p.key}',this.checked)"></label></td>
+    <td><a href="#" onclick="go('read');pick('${p.key}');return false"><b>${esc(p.name)}</b></a><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี · ${esc(p.unit ? 'รพ.สต.' + p.unit : '')} ${p.moo ? 'ม.' + esc(p.moo) : ''}</span></td>
+    <td>${gBadge(p)}</td><td>${esc(p.lab?.a1c ?? '–')}</td><td>${fmt(p.bmi, 1)}</td><td>${esc(p.lab?.egfr ?? '–')}</td><td class="sm">${dmMeds(p)}</td><td class="sm">${why(p)}</td>
+    ${on ? `<td><label class="sm"><input type="checkbox" ${r.dur5 ? 'checked' : ''} onchange="setRem('${p.key}','dur5',this.checked)"> ≤5 ปี</label></td>
+    <td><select onchange="setRem('${p.key}','dec',this.value)"><option value="">—</option>${['ปรับพฤติกรรมเข้มข้น', 'ลดยาทดลอง + F/U HbA1c 3 ด.'].map(v => `<option ${r.dec === v ? 'selected' : ''}>${v}</option>`).join('')}</select></td>` : ''}</tr>`; };
+  const head = on => `<tr><th title="ติ๊ก = เข้าโปรแกรม DM remission">เข้า</th><th>ผู้ป่วย</th><th>guide</th><th>HbA1c</th><th>BMI</th><th>eGFR</th><th>ยาเบาหวาน</th><th>เหตุผล</th>${on ? '<th>DM</th><th>แนวทาง</th>' : ''}</tr>`;
   $('#pg-rem').innerHTML = `
-  <div class="card" style="margin-bottom:12px"><h3>เกณฑ์คัดกรองเบื้องต้น <span class="sm mut">(ปรับได้ที่หน้า ⚙️ — แพทย์ตัดสินใจขั้นสุดท้าย)</span></h3>
+  <div class="card" style="margin-bottom:12px"><h3>เกณฑ์คัดกรองเบื้องต้น (guide) <span class="sm mut">(ปรับได้ที่หน้า ⚙️ — ใช้เป็นคำแนะนำเท่านั้น ไม่นับเป็นยอด)</span></h3>
    <div class="sm"><b>A — พิจารณาลด/หยุดยา:</b> HbA1c &lt; ${st.remDeprescribeA1c}% ขณะใช้ยาเบาหวาน 1–${st.remMaxDrugs} ชนิด<br>
    <b>B — เหมาะเข้าโปรแกรมปรับพฤติกรรมเข้มข้น:</b> HbA1c &lt; ${st.remA1cMax}%, ยาเบาหวาน ≤${st.remMaxDrugs} ชนิด, BMI ≥ ${st.remBmiMin}<br>
    <b>ตัดออก:</b> ใช้ insulin, eGFR &lt; ${st.remEgfrMin}, อายุนอกช่วง ${st.remAgeMin}–${st.remAgeMax} ปี, ติดเตียง · <span class="mut">ระยะเวลาเป็นเบาหวาน ≤5 ปี ไม่มีในข้อมูล → ให้แพทย์ติ๊กยืนยัน</span><br>
    <span class="mut">อ้างอิง: แนวทาง Remission Service กรมควบคุมโรค 2566 — ระยะสงบ = HbA1c &lt;6.5% ต่อเนื่อง ≥3 เดือน โดยไม่ใช้ยาลดน้ำตาล</span></div></div>
-  <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">ผู้เข้าเกณฑ์ ${L.length} ราย <span class="sm mut">(A ${L.filter(p => p.rem.cat === 'A').length} · B ${L.filter(p => p.rem.cat === 'B').length})</span></h3>
-   <button class="pri" onclick="exportRem()" ${L.length ? '' : 'disabled'}>📤 ส่งออกรายชื่อ Excel</button></div>
-  <div class="card" style="padding:0;overflow:auto"><table><tr><th>ผู้ป่วย</th><th>กลุ่ม</th><th>HbA1c</th><th>BMI</th><th>eGFR</th><th>ยาเบาหวาน</th><th>เหตุผล</th><th>DM</th><th>การตัดสินใจ</th></tr>${L.map(row).join('') || '<tr><td colspan="9" class="empty">ยังไม่มีผู้เข้าเกณฑ์</td></tr>'}</table></div>
-  ${near.length ? `<p class="sm mut" style="margin-top:10px">DM ที่ไม่ถูกตัดออกแต่ยังไม่เข้าเกณฑ์ ${near.length} ราย (HbA1c/จำนวนยา/BMI เกินเกณฑ์)</p>` : ''}`;
+  <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">✅ เข้า DM remission (แพทย์เลือก) ${sel.length} ราย <span class="sm mut">— ยอดที่นับและส่งออกให้พยาบาล</span></h3>
+   <button class="pri" onclick="exportRem()" ${sel.length ? '' : 'disabled'}>📤 ส่งออกรายชื่อ Excel (${sel.length} ราย)</button></div>
+  <div class="card" style="padding:0;overflow:auto;margin-bottom:16px"><table>${head(true)}${sel.map(p => row(p, true)).join('') || '<tr><td colspan="10" class="empty">ยังไม่มีรายที่แพทย์เลือก — ติ๊กจากรายชื่อ guide ด้านล่าง หรือในหน้าอ่านผลรายบุคคล</td></tr>'}</table></div>
+  <h3 style="margin:0 0 8px">💡 guide แนะนำให้พิจารณา ${sug.length} ราย <span class="sm mut">(A ${sug.filter(p => p.rem.cat === 'A').length} · B ${sug.filter(p => p.rem.cat === 'B').length}) — ยังไม่นับ จนกว่าจะติ๊กเลือก</span></h3>
+  <div class="card" style="padding:0;overflow:auto"><table>${head(false)}${sug.map(p => row(p, false)).join('') || '<tr><td colspan="8" class="empty">ไม่มีรายที่ guide แนะนำเพิ่ม</td></tr>'}</table></div>
+  ${near.length ? `<p class="sm mut" style="margin-top:10px">DM ที่ไม่ถูกตัดออกแต่ยังไม่เข้าเกณฑ์ guide ${near.length} ราย (HbA1c/จำนวนยา/BMI เกินเกณฑ์)</p>` : ''}`;
 }
+function setRemSel(k, v) { getOrd(k).plan.rem = v; markDirty(); renderNav(); renderRem(); }
 function setRem(k, f, v) { S.rem[k] = {...(S.rem[k] || {}), [f]: v}; markDirty(); }
 
 /* ---------------- page: dashboard ---------------- */
@@ -948,7 +962,7 @@ function renderDash() {
   const units = {}; for (const p of L) { const u = (p.unit || '?') + (p.moo ? ' ม.' + p.moo : ''); units[u] = units[u] || {n: 0, done: 0, red: 0}; units[u].n++; if (S.orders[p.key]?.status === 'done') units[u].done++; if (p.nRed) units[u].red++; }
   $('#pg-dash').innerHTML = `
   <div class="grid" style="grid-template-columns:repeat(6,1fr);margin-bottom:12px">
-   ${stat('ผู้ป่วย (ไฟล์ รพ.สต.)', L.length)}${stat('DM', dm.length)}${stat('HT', ht.length)}${stat('อ่านแล้ว', L.filter(p => S.orders[p.key]?.status === 'done').length, 'var(--grn)')}${stat('มีปรับยา', L.filter(p => hasChange(p, S.orders[p.key])).length, 'var(--amb)')}${stat('เข้าเกณฑ์ Remission', L.filter(p => p.rem?.cat).length, 'var(--grn)')}
+   ${stat('ผู้ป่วย (ไฟล์ รพ.สต.)', L.length)}${stat('DM', dm.length)}${stat('HT', ht.length)}${stat('อ่านแล้ว', L.filter(p => S.orders[p.key]?.status === 'done').length, 'var(--grn)')}${stat('มีปรับยา', L.filter(p => hasChange(p, S.orders[p.key])).length, 'var(--amb)')}${stat('เข้า DM remission (แพทย์เลือก)', L.filter(remSel).length, 'var(--grn)')}
   </div>
   <div class="grid" style="grid-template-columns:1fr 1fr">
    <div class="card"><h3>ผลการควบคุมโรค</h3>
@@ -1022,8 +1036,8 @@ async function exportRpst(fid) {
 }
 async function exportRem() {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('DM remission');
-  ws.columns = [['ลำดับ', 6], ['รพ.สต.', 12], ['หมู่', 6], ['HN', 12], ['ชื่อ-สกุล', 24], ['อายุ', 6], ['เพศ', 6], ['กลุ่ม', 16], ['HbA1c', 8], ['FBS', 7], ['BMI', 7], ['รอบเอว', 8], ['eGFR', 7], ['ยาเบาหวาน', 34], ['DM ≤5 ปี', 9], ['การตัดสินใจ', 24], ['ที่อยู่', 22]].map(([h, w]) => ({header: h, width: w}));
-  D.list.filter(p => p.rem?.cat).forEach((p, i) => { const r = S.rem[p.key] || {}; ws.addRow([i + 1, p.unit || '', p.moo || '', p.hxHn || p.hn, p.name, p.age, p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : '', p.rem.cat === 'A' ? 'A ลด/หยุดยา' : 'B โปรแกรม', num(p.lab?.a1c), num(p.lab?.fbs), p.bmi ? +p.bmi.toFixed(1) : null, p.waist, num(p.lab?.egfr), p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', '), r.dur5 ? '✓' : '', r.dec || '', p.address || '']); });
+  ws.columns = [['ลำดับ', 6], ['รพ.สต.', 12], ['หมู่', 6], ['HN', 12], ['ชื่อ-สกุล', 24], ['อายุ', 6], ['เพศ', 6], ['กลุ่ม (guide)', 16], ['HbA1c', 8], ['FBS', 7], ['BMI', 7], ['รอบเอว', 8], ['eGFR', 7], ['ยาเบาหวาน', 34], ['DM ≤5 ปี', 9], ['แนวทาง', 24], ['ที่อยู่', 22]].map(([h, w]) => ({header: h, width: w}));
+  D.list.filter(remSel).forEach((p, i) => { const r = S.rem[p.key] || {}; ws.addRow([i + 1, p.unit || '', p.moo || '', p.hxHn || p.hn, p.name, p.age, p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : '', p.rem?.cat === 'A' ? 'A ลด/หยุดยา' : p.rem?.cat === 'B' ? 'B โปรแกรม' : 'แพทย์เลือก', num(p.lab?.a1c), num(p.lab?.fbs), p.bmi ? +p.bmi.toFixed(1) : null, p.waist, num(p.lab?.egfr), p.meds.filter(m => medClass(m).some(k => ['met', 'su', 'tzd', 'dpp4', 'sglt2', 'aga', 'ins'].includes(k))).join(', '), r.dur5 ? '✓' : '', r.dec || '', p.address || '']); });
   ws.getRow(1).font = {bold: true}; ws.views = [{state: 'frozen', ySplit: 1}];
   download(new Blob([await wb.xlsx.writeBuffer()]), `DM_remission_${todayStr()}.xlsx`);
 }
