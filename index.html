@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.9 (prototype) · 6 ธ.ค. 2569';
+const VERSION = 'v0.1.10 (prototype) · 6 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -422,7 +422,7 @@ function parseRpstFile(fileRec) {
     starts.forEach((r0, i) => {
       let r1 = (starts[i + 1] ?? aoa.length) - 1; r1 = Math.min(r1, r0 + 11);
       while (r1 > r0 && !(aoa[r1] || []).some(v => str(v))) r1--;
-      const rec = {fileId: fileRec.id, sheet: sn, dx, unit, moo, row0: r0, row1: r1, docCol: cm.doc, cols: cm,
+      const rec = {fileId: fileRec.id, sheet: sn, dx, unit, moo, row0: r0, row1: r1, docCol: cm.doc, cols: cm, hdr: h, wmax,
         cid: digits(cell(r0, 'cid')), hn: str(cell(r0, 'hn')), name: str(cell(r0, 'name')).replace(/\s+/g, ' '),
         age: num(cell(r0, 'age')), bw: num(cell(r0, 'bw')), ht: num(cell(r0, 'ht')), waist: num(cell(r0, 'waist')),
         bp1: [], bp2: [], pulse: [], meds: [], notes: [], address: '', star: false, alc: null, smoke: null, rpstLab: {}, dtx: [], docText: ''};
@@ -1020,15 +1020,29 @@ async function exportRpst(fid) {
   const fix = $('#xFix').checked, onlyDone = $('#xPend').checked;
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(b64d(f.b64).buffer);
   const yellow = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFFFF59D'}};
-  const changes = []; let nWrote = 0, nFix = 0;
+  const changes = []; let nWrote = 0, nFix = 0, nNewCol = 0;
+  // ชีตที่ไม่มีคอลัมน์ "แผนการรักษาโดยแพทย์" (เช่น ไทรพร้าว) → เพิ่มคอลัมน์ใหม่ต่อท้ายตาราง เพื่อเขียนผลอ่านในแถวผู้ป่วยแบบเดียวกับทุ่งศรี
+  const added = {};
+  const docColOf = (ws, s) => {
+    if (s.docCol != null) return s.docCol;
+    if (added[s.sheet] != null) return added[s.sheet];
+    const c = s.wmax ?? ws.columnCount, ref = s.cols.meds ?? c - 1;
+    const h1 = ws.getCell(s.hdr + 1, c + 1), h2 = ws.getCell(s.hdr + 2, c + 1);
+    for (const [cell, src] of [[h1, ws.getCell(s.hdr + 1, ref + 1)], [h2, ws.getCell(s.hdr + 2, ref + 1)]]) cell.style = JSON.parse(JSON.stringify(src.style || {}));
+    h1.value = 'แผนการรักษาโดยแพทย์';
+    try { ws.mergeCells(s.hdr + 1, c + 1, s.hdr + 2, c + 1); } catch (e) {}
+    ws.getColumn(c + 1).width = Math.max(ws.getColumn(ref + 1).width || 30, 45);
+    nNewCol++; return (added[s.sheet] = c);
+  };
   for (const p of D.list.filter(x => x.files.includes(fid))) {
     const o = S.orders[p.key]; const lines = o && (!onlyDone || o.status === 'done') ? orderLines(p, o) : [];
     for (const s of p.src.filter(s => s.fileId === fid)) {
       const ws = wb.getWorksheet(s.sheet); if (!ws) continue;
-      if (s.docCol != null && lines.length) {
+      if (lines.length) {
+        const dc = docColOf(ws, s), ref = s.docCol == null ? (s.cols.meds ?? null) : null;
         const nrow = s.row1 - s.row0 + 1;
         const parts = lines.length <= nrow ? lines : [...lines.slice(0, nrow - 1), lines.slice(nrow - 1).join(' / ')];
-        parts.forEach((t, i) => { const c = ws.getCell(s.row0 + 1 + i, s.docCol + 1); c.value = t; const sty = JSON.parse(JSON.stringify(c.style || {})); sty.font = {...(sty.font || {}), color: {argb: 'FF0D3B8C'}}; sty.alignment = {...(sty.alignment || {}), wrapText: false, vertical: 'top'}; c.style = sty; });
+        parts.forEach((t, i) => { const c = ws.getCell(s.row0 + 1 + i, dc + 1); c.value = t; const sty = JSON.parse(JSON.stringify((ref != null ? ws.getCell(s.row0 + 1 + i, ref + 1).style : c.style) || {})); sty.font = {...(sty.font || {}), color: {argb: 'FF0D3B8C'}}; sty.alignment = {...(sty.alignment || {}), wrapText: false, vertical: 'top'}; c.style = sty; });
         nWrote++;
       }
       if (fix && p.lab) for (const [k] of LABDEF) {
@@ -1041,6 +1055,7 @@ async function exportRpst(fid) {
     }
     if (lines.length && (hasChange(p, o) || o.plan?.ref || o.plan?.labfu || o.plan?.rem)) changes.push([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, o.dx || '', orderLines(p, o).filter(l => !/^Dx:/.test(l)).join('\n')]);
   }
+  { const old = wb.getWorksheet('รายการปรับยา'); if (old) wb.removeWorksheet(old.id); }   // ไฟล์ที่เคยส่งออกแล้ว → แทนที่ชีตเดิม
   const sh = wb.addWorksheet('รายการปรับยา');
   sh.columns = [{header: 'ชีต', width: 14}, {header: 'HN', width: 13}, {header: 'ชื่อ-สกุล', width: 26}, {header: 'วินิจฉัย', width: 30}, {header: 'คำสั่งแพทย์', width: 60}];
   changes.forEach(r => sh.addRow(r));
@@ -1048,7 +1063,7 @@ async function exportRpst(fid) {
   sh.addRow([]); sh.addRow(['', '', `อ่านผลโดย ${S.settings.reader || '................'}  วันที่ ${new Date().toLocaleDateString('th-TH')}`]);
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), f.name.replace(/\.xlsx$/i, '') + `_ผลอ่านแพทย์_${todayStr()}.xlsx`);
-  toast(`ส่งออกแล้ว: เขียนคำสั่งแพทย์ ${nWrote} ราย · แก้ค่า lab ${nFix} ช่อง`, 3500);
+  toast(`ส่งออกแล้ว: เขียนคำสั่งแพทย์ ${nWrote} ราย · แก้ค่า lab ${nFix} ช่อง${nNewCol ? ` · เพิ่มคอลัมน์ "แผนการรักษาโดยแพทย์" ${nNewCol} ชีต` : ''}`, 3500);
 }
 async function exportRem() {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('DM remission');
