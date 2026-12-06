@@ -161,7 +161,7 @@ header .ttl{font-weight:600;font-size:17px}
      <div class="row">
       <select id="fStatus" onchange="renderList()" style="flex:1">
        <option value="all">ทั้งหมด</option><option value="pending">ยังไม่อ่าน</option><option value="done">อ่านแล้ว</option>
-       <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="rem">เข้า DM remission (แพทย์เลือก)</option><option value="remg">guide แนะนำ Remission</option><option value="change">มีปรับยา</option>
+       <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="absent">ไม่มา / ไม่ได้เจาะ / เสียชีวิต / ติดเตียง (บันทึก รพ.สต.)</option><option value="rem">เข้า DM remission (แพทย์เลือก)</option><option value="remg">guide แนะนำ Remission</option><option value="change">มีปรับยา</option>
       </select>
       <select id="fDx" onchange="renderList()"><option value="">DM+HT</option><option value="DM">DM</option><option value="HT">HT</option></select>
      </div>
@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.7 (prototype) · 5 ธ.ค. 2569';
+const VERSION = 'v0.1.9 (prototype) · 6 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -284,7 +284,21 @@ function bumpIdle() { clearTimeout(idleT); idleT = setTimeout(() => { if (KEY) {
 /* ---------------- helpers ---------------- */
 const todayStr = () => { const d = new Date(); return `${d.getFullYear() + 543}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
-const str = v => v == null ? '' : (v instanceof Date ? v.toISOString().slice(0, 10) : String(v)).trim();
+const ymd = d => { const x = new Date(d.getTime() + 43200000); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };   // วันที่ตามเวลาท้องถิ่น (กันวันเลื่อนจาก UTC)
+const str = v => v == null ? '' : (v instanceof Date ? ymd(v) : String(v)).trim();
+function normDate(v) {   // → YYYY-MM-DD (ค.ศ.) ถ้าอ่านได้
+  if (v instanceof Date) return ymd(v);
+  if (typeof v === 'number') { const p = XLSX.SSF.parse_date_code(v); return p ? `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` : ''; }
+  const s = str(v); let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/), y, mo, d;
+  if (m) [, y, mo, d] = m; else if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))) [, d, mo, y] = m; else return s;
+  y = +y; if (y < 100) y += 2500; if (y > 2400) y -= 543;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const thDate = s => { const m = str(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]} ${TH_MON[+m[2] - 1]} ${String(+m[1] + 543).slice(-2)}` : str(s); };
+// บันทึก รพ.สต. ที่หมายถึง "ไม่มาตรวจ/ไม่ได้เจาะเลือด" รวมเสียชีวิต/ติดเตียง
+const ABSENT = /ไม่มา|ไม่ได้มา|ขาดนัด|ผิดนัด|ไม่ได้เจาะ|ไม่เจาะ|ไม่สะดวก(มา|เจาะ|ตรวจ)?|ติดธุระ|ติดภารกิจ|ไปทำงาน|ทำงานต่างจังหวัด|อยู่ต่างจังหวัด|ไปต่างจังหวัด|ไม่อยู่(บ้าน|ในพื้นที่)?|ไม่พบตัว|ตามไม่ได้|ติดต่อไม่ได้|ย้าย(ที่อยู่|ออก|ไป)?|เสียชีวิต|ถึงแก่กรรม|ติดเตียง/;
+const isAbsent = p => p.notes.some(n => ABSENT.test(n));
 function num(v) { if (v == null || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v).replace(/,/g, '').trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
 const digits = v => str(v).replace(/\D/g, '');
 const normHN = v => digits(v).replace(/^0+/, '');
@@ -415,7 +429,7 @@ function parseRpstFile(fileRec) {
       for (let r = r0; r <= r1; r++) {
         if (r > r0) { const t = str(cell(r, 'name')); if (t && t !== '.') { if (!rec.address && /หมู่|ม\.|บ้านเลขที่|ต\.|^\d/.test(t)) rec.address = t; else rec.notes.push(t); } }
         for (const bc of cm.bp1s) { const b1 = (aoa[r] || [])[bc]; if (isBP(b1)) rec.bp1.push(str(b1).replace(/\s/g, '')); }
-        if (r === r0) for (const v of (aoa[r] || [])) if (/^ไม่มา|^ไม่ได้เจาะ|^ไม่เจาะ/.test(str(v))) rec.notes.push(str(v));
+        (aoa[r] || []).forEach((v, c) => { const t = str(v); if (c !== cm.doc && c !== cm.name && c !== cm.meds && t.length <= 60 && ABSENT.test(t) && !rec.notes.includes(t)) rec.notes.push(t); });
         for (const k of ['bp2r', 'bp2l']) { const b = cell(r, k); if (isBP(b)) rec.bp2.push((k === 'bp2r' ? 'Rt ' : 'Lt ') + str(b).replace(/\s/g, '')); }
         const p = num(cell(r, 'pulse')); if (p) rec.pulse.push(p);
         const fb = num(cell(r, 'lab_fbs')); if (fb != null) rec.dtx.push(fb);
@@ -461,7 +475,7 @@ function parseHx(fileRec) {
     for (let r = h + 1; r < aoa.length; r++) {
       const row = aoa[r] || []; const cid = digits(row[m.cid]); const hn = str(row[m.hn]);
       if (!cid && !hn) continue;
-      let d = row[m.date]; if (typeof d === 'number') { const p = XLSX.SSF.parse_date_code(d); d = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; } else d = str(d);
+      const d = normDate(row[m.date]);
       const lab = {}; for (const [k] of LABDEF) if (m[k] != null && str(row[m[k]])) lab[k] = row[m[k]];
       rows.push({fileId: fileRec.id, date: d, cid, hn, name: str(row[m.name]), lab});
     }
@@ -653,7 +667,7 @@ function derive(p) {
     if (a != null && b != null && Math.abs(a - b) > 0.011) p.disc[k] = a;
   }
   if (Object.keys(p.disc).length) A.push(['inf', 'ค่า lab ในไฟล์ รพ.สต. ไม่ตรง HosXP: ' + Object.entries(p.disc).map(([k, a]) => `${LABNAME[k]} ${a}→${num(L[k])}`).join(', ') + ' (ใช้ค่า HosXP)']);
-  for (const n of p.notes) if (/ไม่มา|ย้าย|เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
+  for (const n of p.notes) if (ABSENT.test(n) || /เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
   if (p.dlp && !p.dxs.includes('Dyslipidemia')) p.dxs.push('Dyslipidemia');
   if (p.allergy) A.push(['red', 'แพ้ยา: ' + p.allergy]);
   p.cv = thaiCV(p, p.sbp);
@@ -767,7 +781,7 @@ function renderImport() {
   </div>
   ${D.list.length ? `<div class="card" style="max-width:1100px;margin-top:12px"><h3>ผลการจับคู่ข้อมูล</h3>
    <div class="grid" style="grid-template-columns:repeat(5,1fr)">
-    ${stat('ผู้ป่วยทั้งหมด', D.list.length)}${stat('จับคู่ผล lab ได้', matched)}${stat('ไม่มีผล lab', noLab, 'var(--red)')}${stat('จับคู่ไม่ใช่ CID (ตรวจสอบ)', notCid, 'var(--amb)')}${stat('lab รพ.สต. ≠ HosXP', disc, 'var(--amb)')}
+    ${stat('ผู้ป่วยทั้งหมด', D.list.length)}${stat('จับคู่ผล lab ได้', matched)}${stat('ไม่มีผล lab', noLab, 'var(--red)')}${stat('ไม่มา / เสียชีวิต / ติดเตียง', D.list.filter(isAbsent).length, 'var(--amb)')}${stat('จับคู่ไม่ใช่ CID (ตรวจสอบ)', notCid, 'var(--amb)')}${stat('lab รพ.สต. ≠ HosXP', disc, 'var(--amb)')}
    </div>
    ${D.hxOnly.length ? `<p class="sm" style="margin-top:10px"><b>มีผล lab แต่ไม่อยู่ในไฟล์ รพ.สต. ${D.hxOnly.length} ราย</b> (อาจเป็นหมู่อื่น/ยังไม่ได้นำเข้าไฟล์) — แสดงในรายการอ่านผลด้วย ป้าย “HosXP only”</p>
    <div class="sm mut">${D.hxOnly.slice(0, 40).map(p => esc(p.name)).join(' · ')}${D.hxOnly.length > 40 ? ' …' : ''}</div>` : ''}
@@ -803,6 +817,7 @@ function filtered() {
     if (fs === 'done' && o?.status !== 'done') return false;
     if (fs === 'red' && !p.nRed) return false;
     if (fs === 'nolab' && p.lab) return false;
+    if (fs === 'absent' && !isAbsent(p)) return false;
     if (fs === 'rem' && !remSel(p)) return false;
     if (fs === 'remg' && !p.rem?.cat) return false;
     if (fs === 'change' && !hasChange(p, o)) return false;
@@ -815,9 +830,9 @@ function renderList() {
   $('#listCount').textContent = `แสดง ${L.length} จาก ${D.list.length} ราย · อ่านแล้ว ${D.list.filter(p => S.orders[p.key]?.status === 'done').length}`;
   $('#items').innerHTML = L.map(p => {
     const o = S.orders[p.key], done = o?.status === 'done';
-    return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี</span></div>
+    return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี${p.labDate ? ' · เจาะ ' + esc(thDate(p.labDate)) : ''}</span></div>
     <div style="text-align:right">${done ? '<span class="done">✓</span>' : ''}<br>${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')}</div>
-    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
+    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${isAbsent(p) ? `<span class="badge b-amb">${/เสียชีวิต|ถึงแก่กรรม/.test(p.notes.join(' ')) ? 'เสียชีวิต' : /ติดเตียง/.test(p.notes.join(' ')) ? 'ติดเตียง' : 'ไม่มา'}</span>` : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
   }).join('') || '<div class="empty">ไม่พบรายการ</div>';
 }
 function pick(k) { cur = k; renderList(); renderPatient(); $('#pview').scrollTop = 0; }
@@ -839,7 +854,7 @@ function renderPatient() {
   $('#pview').innerHTML = `
   <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''}</div>
    <div class="sm mut">${p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : `<a href="#" onclick="setSex();return false">ระบุเพศ</a>`} · อายุ ${p.age ?? '–'} ปี · HN ${esc(p.hxHn || p.hn)}${p.hxHn && normHN(p.hxHn) !== normHN(p.hn) && p.hn ? ` (ไฟล์ รพ.สต.: ${esc(p.hn)})` : ''} · CID <span class="cid" title="คลิกเพื่อแสดง/ซ่อน" onclick="this.textContent=this.textContent.includes('x')?'${esc(cidShow(p.cid).includes('x') ? p.cid : cidShow(p.cid))}':'${esc(cidShow(p.cid))}'">${esc(cidShow(p.cid))}</span>
-   ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะ ${esc(p.labDate)}` : ''}</div></div>
+   ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะเลือด ${esc(thDate(p.labDate))}` : ''}</div></div>
    <div class="row"><button onclick="step(-1)" title="Alt+←">◀ ก่อนหน้า</button><button onclick="step(1)" title="Alt+→">ถัดไป ▶</button></div></div>
   <div class="cols3">
    <div class="card"><h3>สัญญาณชีพ & ร่างกาย</h3><div class="kv">
@@ -852,7 +867,7 @@ function renderPatient() {
     <span class="mut">Pulse</span><b>${p.pulse.join(' · ') || '–'}</b>
     <span class="mut">บุหรี่ / สุรา</span><b>${p.smoke ? '<span class="v-amb">สูบ</span>' : 'ไม่สูบ/ไม่ระบุ'} / ${p.alc ? '<span class="v-amb">ดื่ม</span>' : 'ไม่ดื่ม/ไม่ระบุ'}</b>
    </div></div>
-   <div class="card"><h3>ผล Lab (HosXP)</h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
+   <div class="card"><h3>ผล Lab (HosXP) <span class="sm mut">${p.labDate ? '· วันที่ตรวจเลือด ' + esc(thDate(p.labDate)) : p.lab ? '' : '· ไม่มีผล'}</span></h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
     ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}</div>
    <div class="card"><h3>ความเสี่ยง</h3><div class="kv">
     <span class="mut">CKD (eGFR)</span><b class="v-${p.st.egfr || 'x'}">${p.ckd || '–'}</b>
@@ -873,7 +888,7 @@ function renderPatient() {
      <td><span class="seg">${Object.entries(ACT).map(([a, t]) => `<button class="${x.a === a ? 'on ' + a : ''}" onclick="medAct(${i},'${a}')">${t}</button>`).join('')}</span></td>
      <td style="width:34%">${['inc', 'dec', 'chg'].includes(x.a) ? `<input list="formulary" style="width:100%" placeholder="ขนาด/วิธีใช้ใหม่" value="${esc(x.t || '')}" oninput="medTxt(${i},this.value)">` : ''}</td></tr>`; }).join('') || '<tr><td class="mut">ไม่มีรายการยาในไฟล์ รพ.สต.</td></tr>'}</table>
    ${p.star ? '<div class="sm mut">มีเครื่องหมาย (*****) ในช่องการรักษาของ รพ.สต.</div>' : ''}
-   ${p.notes.filter(n => !/ไม่มา|ย้าย|ติดเตียง|ติดบ้าน/.test(n)).length ? `<div class="sm mut">บันทึกจาก รพ.สต.: ${esc(p.notes.join(' · '))}</div>` : ''}
+   ${p.notes.filter(n => !ABSENT.test(n) && !/ติดเตียง|ติดบ้าน/.test(n)).length ? `<div class="sm mut">บันทึกจาก รพ.สต.: ${esc(p.notes.join(' · '))}</div>` : ''}
    <div style="margin-top:8px"><b>เพิ่มยาใหม่</b>
     ${o.add.map((a, i) => `<div class="row" style="margin-top:4px"><input list="formulary" style="flex:1" value="${esc(a)}" oninput="addTxt(${i},this.value)" placeholder="ชื่อยา (ขนาด) วิธีใช้"><button class="ghost" onclick="addRm(${i})">ลบ</button></div>`).join('')}
     <button style="margin-top:4px" onclick="addNew()">+ เพิ่มยา</button></div>
@@ -977,6 +992,7 @@ function renderDash() {
     ${bar('Albuminuria/Proteinuria', L.filter(p => qPos(p.lab?.uma) || ['1+', '2+', '3+', '4+', 'pos'].includes(qual(p.lab?.ualb))).length, L.filter(p => p.lab).length, 'var(--red)')}
     ${bar('HT: สงสัย DM รายใหม่ (FBS ≥126)', ht.filter(p => !p.dx.includes('DM') && num(p.lab?.fbs) >= 126).length, ht.filter(p => !p.dx.includes('DM')).length, 'var(--amb)')}
     ${bar('ไม่มีผล lab', L.filter(p => !p.lab).length, L.length, 'var(--mut)')}
+    ${bar('ไม่มา / ไม่ได้เจาะ / เสียชีวิต / ติดเตียง (บันทึก รพ.สต.)', L.filter(isAbsent).length, L.length, 'var(--amb)')}
     ${bar('สูบบุหรี่', L.filter(p => p.smoke).length, L.length, 'var(--amb)')}
    </div>
   </div>
@@ -1093,6 +1109,8 @@ function loadDemo() {
     const T = isDM ? dm : ht, W = isDM ? 25 : 23;
     const r0 = Array(W).fill(null); Object.assign(r0, {0: n, 1: hn, 2: cid, 3: name, 4: ag, 5: w, 6: h, 7: wa, 8: `${sbp()}/${dbp()}`, 11: rnd(58, 96), 12: fbs + (n % 5 === 0 ? 10 : 0), 13: ldl, 14: cr, 15: eg, 16: 'neg', 17: 'neg'});
     if (isDM) { r0[18] = 'neg'; r0[19] = a1c; r0[21] = m[0]; r0[22] = n % 4 === 0 ? '/' : null; r0[23] = n % 5 === 0 ? '/' : null; } else { r0[19] = m[0]; r0[20] = n % 4 === 0 ? '/' : null; r0[21] = n % 5 === 0 ? '/' : null; }
+    if (n % 9 === 0) { for (let c = 12; c <= 17; c++) r0[c] = null; r0[12] = n % 2 ? 'ไม่มาเจาะ' : 'ขาดนัด ไปทำงานต่างจังหวัด'; }
+    if (n === 5) r0[12] = 'ติดเตียง';
     T.push(r0);
     for (let k = 1; k < Math.max(3, m.length); k++) { const r = Array(W).fill(null); if (k === 1) r[3] = `หมู่ที่ 9 ต.ตัวอย่าง`; if (k < 3) { r[8] = `${sbp()}/${dbp()}`; r[11] = rnd(58, 96); } r[isDM ? 21 : 19] = m[k] || null; T.push(r); }
     T.push(Array(W).fill(null));
