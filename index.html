@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.10 (prototype) · 6 ธ.ค. 2569';
+const VERSION = 'v0.1.11 (prototype) · 9 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -568,17 +568,19 @@ function rebuild() {
 function bpParse(s) { const m = str(s).match(/(\d{2,3})\s*\/\s*(\d{2,3})/); return m ? [+m[1], +m[2]] : null; }
 function cvLevel(pct) { return pct < 10 ? ['ต่ำ', 'grn'] : pct < 20 ? ['ปานกลาง', 'amb'] : pct < 30 ? ['สูง', 'red'] : pct < 40 ? ['สูงมาก', 'red'] : ['สูงอันตราย', 'red']; }
 function thaiCV(p, sbp) {
+  const S0 = 0.964588; // ตรงกับ Thai CV risk score 2.5 ของรามา (formular.js)
   if (!p.age || p.age < 35 || !sbp) return null;
   const sex = p.sex || sexOf(p.hxName) || sexOf(p.rpName); if (!sex) return null;
   const age = Math.min(p.age, 70), capped = p.age > 70;
   const male = sex === 'M' ? 1 : 0, dm = p.dx.includes('DM') ? 1 : 0, sm = p.smoke ? 1 : 0;
   const tc = num(p.lab?.tc);
   let s, risk;
-  if (tc) { s = 0.08183983 * age + 0.39499812 * male + 0.02084495 * sbp + 0.69417167 * dm + 0.00212592 * tc + 0.41916017 * sm; risk = 1 - Math.pow(0.978296, Math.exp(s - 7.04423)); }
-  else if (p.waist && p.ht) { s = 0.079 * age + 0.128 * male + 0.019350987 * sbp + 0.58454 * dm + 3.512566 * (p.waist / p.ht) + 0.459 * sm; risk = 1 - Math.pow(0.978296, Math.exp(s - 7.712325)); }
+  if (tc) { s = 0.08183 * age + 0.39499 * male + 0.02084 * sbp + 0.69974 * dm + 0.00212 * tc + 0.41916 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.04423)); }
+  else if (p.waist && p.ht) { s = 0.079 * age + 0.128 * male + 0.019350987 * sbp + 0.58454 * dm + 3.512566 * (p.waist / p.ht) + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.712325)); }
+  else if (p.waist) { s = 0.08372 * age + 0.05988 * male + 0.02034 * sbp + 0.59953 * dm + 0.01283 * p.waist + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.31047)); }
   else return null;
   const pct = risk * 100, [lv, col] = cvLevel(pct);
-  return {pct, lv, col, capped, method: tc ? 'ใช้ TC' : 'ใช้เอว/ส่วนสูง', smokeKnown: p.smoke != null};
+  return {pct, lv, col, capped, method: tc ? 'ใช้ TC' : p.ht ? 'ใช้เอว/ส่วนสูง' : 'ใช้รอบเอว', smokeKnown: p.smoke != null};
 }
 function derive(p) {
   const st = S.settings, A = []; // alerts: [level, text]
