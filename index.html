@@ -162,7 +162,7 @@ header .ttl{font-weight:600;font-size:17px}
       <select id="fStatus" onchange="renderList()" style="flex:1">
        <option value="all">ทั้งหมด</option><option value="pending">ยังไม่อ่าน</option><option value="done">อ่านแล้ว</option>
        <option value="red">มีสัญญาณแดง</option><option value="nolab">ไม่มีผล lab</option><option value="absent">ไม่มา / ไม่ได้เจาะ / เสียชีวิต / ติดเตียง (บันทึก รพ.สต.)</option><option value="rem">เข้า DM remission (แพทย์เลือก)</option><option value="remg">guide แนะนำ Remission</option><option value="change">มีปรับยา</option>
-      </select>
+      <option value="dxsus">สงสัยลงกลุ่มโรคผิด</option><option value="dxfix">แก้กลุ่มโรคแล้ว</option></select>
       <select id="fDx" onchange="renderList()"><option value="">DM+HT</option><option value="DM">DM</option><option value="HT">HT</option></select>
      </div>
      <select id="fFile" onchange="renderList()"></select>
@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.11 (prototype) · 9 ธ.ค. 2569';
+const VERSION = 'v0.1.12 (prototype) · 10 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -559,9 +559,20 @@ function rebuild() {
   }
   for (const p of hxOnly) { if (p.lab && (p.lab.a1c != null)) p.dx.add('DM'); if (!p.dx.size) p.dx.add('?'); }
   const list = Object.values(P);
-  for (const p of list) { p.dx = [...p.dx].sort(); p.files = [...p.files]; derive(p); }
+  for (const p of list) { p.dxFile = [...p.dx].sort(); p.dx = dxOf(p); p.files = [...p.files]; derive(p); }
   list.sort((a, b) => (a.src[0]?.fileId || 'z').localeCompare(b.src[0]?.fileId || 'z') || (a.src[0]?.sheet || '').localeCompare(b.src[0]?.sheet || '') || ((a.src[0]?.row0 ?? 1e9) - (b.src[0]?.row0 ?? 1e9)));
   D = {list, by: Object.fromEntries(list.map(p => [p.key, p])), fileInfo, hxRows, hxOnly};
+}
+
+/* ---------------- กลุ่มโรคที่แพทย์แก้ (รพ.สต. ใส่ผิดกลุ่ม) ---------------- */
+function dxOf(p) { const v = S.dxOvr?.[p.key]; return v ? v.split(',') : [...p.dxFile]; }
+const dxFixed = p => !!S.dxOvr?.[p.key] && p.dx.join() !== p.dxFile.join();
+// อยู่กลุ่ม DM แต่ไม่มียาเบาหวาน ไม่มี HbA1c และ FBS ไม่ถึง 126 → น่าสงสัยว่าลงผิดกลุ่ม (เตือนเฉย ๆ ไม่แก้ให้เอง)
+const dxSuspect = p => !p.hxOnly && !S.dxOvr?.[p.key] && p.dx.includes('DM') && !p.dmDrugs && num(p.lab?.a1c) == null && !(num(p.lab?.fbs) >= 126);
+function setDxGroup(v) {
+  const p = D.by[cur]; S.dxOvr = S.dxOvr || {};
+  if (!v || v === p.dxFile.join()) delete S.dxOvr[p.key]; else S.dxOvr[p.key] = v;
+  p.dx = dxOf(p); derive(p); markDirty(); renderList(); renderNav(); renderPatient();
 }
 
 /* ---------------- clinical derivation ---------------- */
@@ -672,6 +683,7 @@ function derive(p) {
   for (const n of p.notes) if (ABSENT.test(n) || /เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
   if (p.dlp && !p.dxs.includes('Dyslipidemia')) p.dxs.push('Dyslipidemia');
   if (p.allergy) A.push(['red', 'แพ้ยา: ' + p.allergy]);
+  if (dxSuspect(p)) A.push(['amb', 'อยู่กลุ่ม DM แต่ไม่มียาเบาหวาน/ไม่มีผล HbA1c — ตรวจสอบว่าลงผิดกลุ่มหรือไม่ (แก้ที่ช่อง “กลุ่มโรค”)']);
   p.cv = thaiCV(p, p.sbp);
   if (p.cv && p.cv.pct >= 20) { A.push([p.cv.pct >= 30 ? 'red' : 'amb', `Thai CV risk ${fmt(p.cv.pct, 1)}% — ${p.cv.lv}${p.cv.capped ? ' (คำนวณที่อายุ 70)' : ''}${!cls.has('statin') ? ' · ยังไม่ได้ statin' : ''}${!cls.has('asa') && p.cv.pct >= 30 ? ' · ประเมินความจำเป็น antiplatelet' : ''}`]); if (!p.dxs.includes('High CV risk')) p.dxs.push(`Thai CV risk ${fmt(p.cv.pct, 0)}% (${p.cv.lv})`); }
   p.st = st_;
@@ -727,12 +739,12 @@ function orderLines(p, o) {
   if (o.plan.rpst) pl.push('รับยาต่อ รพ.สต.');
   if (o.plan.labfu) pl.push('F/U ' + o.plan.labfu + ' ที่ รพ.');
   if (o.plan.ref) pl.push('ส่งพบแพทย์ รพ.');
-  if (o.plan.rem) pl.push('เข้าโปรแกรม DM remission');
+  if (o.plan.rem && p.dx.includes('DM')) pl.push('เข้าโปรแกรม DM remission');
   if (pl.length) L.push(pl.join(' · '));
   if (o.note) L.push(o.note.trim());
   return L;
 }
-const remSel = p => !!S.orders[p.key]?.plan?.rem;   // นับเฉพาะที่แพทย์ติ๊กเลือกเอง — ไม่นับจาก guide
+const remSel = p => p.dx.includes('DM') && !!S.orders[p.key]?.plan?.rem;   // นับเฉพาะที่แพทย์ติ๊กเลือกเอง — ไม่นับจาก guide
 function migrate() {   // v0.1.7: ค่า 'ส่งเข้าโปรแกรม/ไม่ส่ง' เดิมในหน้า Remission → ย้ายเป็นการเลือกของแพทย์ (plan.rem)
   for (const [k, r] of Object.entries(S.rem || {})) {
     if (r.dec === 'ส่งเข้าโปรแกรม' || r.dec === 'ไม่ส่ง') { const o = S.orders[k] || (S.orders[k] = {status: 'pending', dx: '', meds: {}, add: [], plan: {rpst: true, ref: false, rem: false, labfu: ''}, note: ''}); o.plan = o.plan || {}; o.plan.rem = r.dec === 'ส่งเข้าโปรแกรม'; r.dec = ''; }
@@ -819,6 +831,8 @@ function filtered() {
     if (fs === 'done' && o?.status !== 'done') return false;
     if (fs === 'red' && !p.nRed) return false;
     if (fs === 'nolab' && p.lab) return false;
+    if (fs === 'dxsus' && !dxSuspect(p)) return false;
+    if (fs === 'dxfix' && !dxFixed(p)) return false;
     if (fs === 'absent' && !isAbsent(p)) return false;
     if (fs === 'rem' && !remSel(p)) return false;
     if (fs === 'remg' && !p.rem?.cat) return false;
@@ -834,7 +848,7 @@ function renderList() {
     const o = S.orders[p.key], done = o?.status === 'done';
     return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี${p.labDate ? ' · เจาะ ' + esc(thDate(p.labDate)) : ''}</span></div>
     <div style="text-align:right">${done ? '<span class="done">✓</span>' : ''}<br>${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')}</div>
-    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${isAbsent(p) ? `<span class="badge b-amb">${/เสียชีวิต|ถึงแก่กรรม/.test(p.notes.join(' ')) ? 'เสียชีวิต' : /ติดเตียง/.test(p.notes.join(' ')) ? 'ติดเตียง' : 'ไม่มา'}</span>` : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''}</div></div>`;
+    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${isAbsent(p) ? `<span class="badge b-amb">${/เสียชีวิต|ถึงแก่กรรม/.test(p.notes.join(' ')) ? 'เสียชีวิต' : /ติดเตียง/.test(p.notes.join(' ')) ? 'ติดเตียง' : 'ไม่มา'}</span>` : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''} ${dxFixed(p) ? '<span class="badge">แก้กลุ่มโรค</span>' : dxSuspect(p) ? '<span class="badge b-amb">กลุ่มผิด?</span>' : ''}</div></div>`;
   }).join('') || '<div class="empty">ไม่พบรายการ</div>';
 }
 function pick(k) { cur = k; renderList(); renderPatient(); $('#pview').scrollTop = 0; }
@@ -856,7 +870,9 @@ function renderPatient() {
   $('#pview').innerHTML = `
   <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''}</div>
    <div class="sm mut">${p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : `<a href="#" onclick="setSex();return false">ระบุเพศ</a>`} · อายุ ${p.age ?? '–'} ปี · HN ${esc(p.hxHn || p.hn)}${p.hxHn && normHN(p.hxHn) !== normHN(p.hn) && p.hn ? ` (ไฟล์ รพ.สต.: ${esc(p.hn)})` : ''} · CID <span class="cid" title="คลิกเพื่อแสดง/ซ่อน" onclick="this.textContent=this.textContent.includes('x')?'${esc(cidShow(p.cid).includes('x') ? p.cid : cidShow(p.cid))}':'${esc(cidShow(p.cid))}'">${esc(cidShow(p.cid))}</span>
-   ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะเลือด ${esc(thDate(p.labDate))}` : ''}</div></div>
+   ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะเลือด ${esc(thDate(p.labDate))}` : ''}</div>
+   <div class="row sm" style="margin-top:6px"><label>กลุ่มโรค <select onchange="setDxGroup(this.value)">${[...(['DM', 'HT', 'DM,HT'].includes(p.dxFile.join()) ? [] : [p.dxFile.join()]), 'DM', 'HT', 'DM,HT'].map(v => `<option value="${v}" ${p.dx.join() === v ? 'selected' : ''}>${v.replace(',', ' + ')}</option>`).join('')}</select></label>
+   ${dxFixed(p) ? `<span class="badge b-amb">แพทย์แก้จาก ${esc(p.dxFile.join(' + '))}</span>` : ''}</div></div>
    <div class="row"><button onclick="step(-1)" title="Alt+←">◀ ก่อนหน้า</button><button onclick="step(1)" title="Alt+→">ถัดไป ▶</button></div></div>
   <div class="cols3">
    <div class="card"><h3>สัญญาณชีพ & ร่างกาย</h3><div class="kv">
@@ -917,6 +933,7 @@ function orderWarn(p, o) {
   else if (eg != null && eg < 45 && metInc) W.push(`eGFR ${eg} <45 — Metformin ไม่ควรเกิน 1,000 มก./วัน`);
   const c = new Set(txt.split('|').flatMap(medClass)); if (c.has('acei') && c.has('arb')) W.push('คำสั่งมีทั้ง ACEi และ ARB');
   if (o.add.some(a => medClass(a).includes('statin')) && p.meds.some((m, i) => medClass(m).includes('statin') && o.meds[i]?.a !== 'stop')) W.push('เพิ่ม statin ซ้ำกับตัวเดิม — ควรตั้งตัวเดิมเป็น “เปลี่ยน/หยุด”');
+  if (!p.dx.includes('DM') && /T2DM|(^|[^ก-๙])เบาหวาน/.test(o.dx)) W.push('ช่องวินิจฉัยยังมี DM อยู่ แต่กลุ่มโรคไม่ใช่ DM — แก้ข้อความวินิจฉัย');
   return W;
 }
 function refreshPv() { const p = D.by[cur], o = getOrd(cur); const el = $('#pv'); if (el) el.textContent = orderLines(p, o).join('\n'); const w = $('#ow'); if (w) w.innerHTML = orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join(''); markDirty(); }
@@ -1055,13 +1072,21 @@ async function exportRpst(fid) {
         if (!same) { c.value = hn != null ? hn : (qual(hv) || str(hv)); const sty = JSON.parse(JSON.stringify(c.style || {})); sty.fill = yellow; c.style = sty; nFix++; }
       }
     }
-    if (lines.length && (hasChange(p, o) || o.plan?.ref || o.plan?.labfu || o.plan?.rem)) changes.push([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, o.dx || '', orderLines(p, o).filter(l => !/^Dx:/.test(l)).join('\n')]);
+    if (lines.length && (hasChange(p, o) || o.plan?.ref || o.plan?.labfu || remSel(p))) changes.push([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, o.dx || '', orderLines(p, o).filter(l => !/^Dx:/.test(l)).join('\n')]);
   }
   { const old = wb.getWorksheet('รายการปรับยา'); if (old) wb.removeWorksheet(old.id); }   // ไฟล์ที่เคยส่งออกแล้ว → แทนที่ชีตเดิม
   const sh = wb.addWorksheet('รายการปรับยา');
   sh.columns = [{header: 'ชีต', width: 14}, {header: 'HN', width: 13}, {header: 'ชื่อ-สกุล', width: 26}, {header: 'วินิจฉัย', width: 30}, {header: 'คำสั่งแพทย์', width: 60}];
   changes.forEach(r => sh.addRow(r));
   sh.getRow(1).font = {bold: true}; sh.eachRow(r => r.alignment = {wrapText: true, vertical: 'top'});
+  { const old = wb.getWorksheet('แก้กลุ่มโรค'); if (old) wb.removeWorksheet(old.id); }
+  const fixed = D.list.filter(p => p.files.includes(fid) && dxFixed(p));   // แจ้ง รพ.สต. ให้แก้ทะเบียน
+  if (fixed.length) {
+    const gs = wb.addWorksheet('แก้กลุ่มโรค');
+    gs.columns = [{header: 'ชีต', width: 14}, {header: 'HN', width: 13}, {header: 'ชื่อ-สกุล', width: 26}, {header: 'กลุ่มในไฟล์ รพ.สต.', width: 20}, {header: 'กลุ่มที่ถูกต้อง', width: 18}];
+    fixed.forEach(p => gs.addRow([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, p.dxFile.join(' + '), p.dx.join(' + ')]));
+    gs.getRow(1).font = {bold: true};
+  }
   sh.addRow([]); sh.addRow(['', '', `อ่านผลโดย ${S.settings.reader || '................'}  วันที่ ${new Date().toLocaleDateString('th-TH')}`]);
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), f.name.replace(/\.xlsx$/i, '') + `_ผลอ่านแพทย์_${todayStr()}.xlsx`);
