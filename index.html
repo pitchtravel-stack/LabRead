@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.12 (prototype) · 10 ธ.ค. 2569';
+const VERSION = 'v0.1.13 (prototype) · 10 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -988,13 +988,34 @@ function setRemSel(k, v) { getOrd(k).plan.rem = v; markDirty(); renderNav(); ren
 function setRem(k, f, v) { S.rem[k] = {...(S.rem[k] || {}), [f]: v}; markDirty(); }
 
 /* ---------------- page: dashboard ---------------- */
+let dashUnit = '';   // '' = ทุก รพ.สต.
+function unitOf(p) {
+  const f = p.files[0], u = p.unit || D.fileInfo[f]?.unit;
+  return u ? 'รพ.สต.' + u : (D.fileInfo[f]?.name || 'ไม่ระบุหน่วย');
+}
+function setDashUnit(i) { dashUnit = i < 0 ? '' : dashUnits()[i]; renderDash(); }
+const dashUnits = () => [...new Set(D.list.filter(p => !p.hxOnly).map(unitOf))].sort((a, b) => a.localeCompare(b, 'th'));
+function unitTable(all, names) {
+  const pc = (a, b) => b.length ? `${Math.round(a.length * 100 / b.length)}% <span class="sm mut">(${a.length}/${b.length})</span>` : '–';
+  const row = (label, L) => {
+    const dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
+    const bp = ht.filter(p => p.sbp), a1 = dm.filter(p => num(p.lab?.a1c) != null), ld = dm.filter(p => num(p.lab?.ldl) != null), cv = L.filter(p => p.cv), eg = L.filter(p => num(p.lab?.egfr) != null);
+    return `<tr><td>${label}</td><td>${L.length}</td><td>${dm.length}</td><td>${ht.length}</td><td>${pc(L.filter(p => S.orders[p.key]?.status === 'done'), L)}</td><td>${pc(bp.filter(p => p.sbp < 140 && p.dbp < 90), bp)}</td><td>${pc(a1.filter(p => num(p.lab.a1c) < 7), a1)}</td><td>${pc(ld.filter(p => num(p.lab.ldl) < 100), ld)}</td><td>${pc(cv.filter(p => p.cv.pct >= 20), cv)}</td><td>${pc(eg.filter(p => num(p.lab.egfr) < 60), eg)}</td><td>${L.filter(p => !p.lab).length}</td><td>${L.filter(remSel).length}</td></tr>`;
+  };
+  return `<div class="card" style="margin-top:12px;overflow-x:auto"><h3>เปรียบเทียบราย รพ.สต. <span class="sm mut">(คลิกชื่อเพื่อดูเฉพาะแห่ง)</span></h3><table>
+   <tr><th>รพ.สต.</th><th>จำนวน</th><th>DM</th><th>HT</th><th>อ่านแล้ว</th><th>HT: BP&lt;140/90</th><th>DM: A1c&lt;7</th><th>DM: LDL&lt;100</th><th>CV risk ≥20%</th><th>eGFR&lt;60</th><th>ไม่มี lab</th><th>Remission</th></tr>
+   ${names.map((u, i) => row(`<a href="#" onclick="setDashUnit(${i});return false">${esc(u)}</a>`, all.filter(p => unitOf(p) === u))).join('')}${row('<b>รวม</b>', all)}</table></div>`;
+}
 function renderDash() {
-  const L = D.list.filter(p => !p.hxOnly), dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
+  const all = D.list.filter(p => !p.hxOnly), names = dashUnits();
+  if (!names.includes(dashUnit)) dashUnit = '';
+  const L = dashUnit ? all.filter(p => unitOf(p) === dashUnit) : all, dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
   const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
   const bar = (t, a, b, c) => `<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${t}</span><b>${a}/${b} (${pct(a, b)}%)</b></div><div class="bar"><i style="width:${pct(a, b)}%;${c ? 'background:' + c : ''}"></i></div></div>`;
   const wl = a => a.filter(p => p.sbp), dmA = dm.filter(p => num(p.lab?.a1c) != null), dmL = dm.filter(p => num(p.lab?.ldl) != null), eg = L.filter(p => num(p.lab?.egfr) != null);
-  const units = {}; for (const p of L) { const u = (p.unit || '?') + (p.moo ? ' ม.' + p.moo : ''); units[u] = units[u] || {n: 0, done: 0, red: 0}; units[u].n++; if (S.orders[p.key]?.status === 'done') units[u].done++; if (p.nRed) units[u].red++; }
+  const units = {}; for (const p of L) { const u = unitOf(p) + (p.moo ? ' ม.' + p.moo : ''); units[u] = units[u] || {n: 0, done: 0, red: 0}; units[u].n++; if (S.orders[p.key]?.status === 'done') units[u].done++; if (p.nRed) units[u].red++; }
   $('#pg-dash').innerHTML = `
+  <div class="row" style="margin-bottom:10px"><label>แสดงข้อมูล <select onchange="setDashUnit(+this.value)"><option value="-1">ทุก รพ.สต.</option>${names.map((u, i) => `<option value="${i}" ${u === dashUnit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label></div>
   <div class="grid" style="grid-template-columns:repeat(6,1fr);margin-bottom:12px">
    ${stat('ผู้ป่วย (ไฟล์ รพ.สต.)', L.length)}${stat('DM', dm.length)}${stat('HT', ht.length)}${stat('อ่านแล้ว', L.filter(p => S.orders[p.key]?.status === 'done').length, 'var(--grn)')}${stat('มีปรับยา', L.filter(p => hasChange(p, S.orders[p.key])).length, 'var(--amb)')}${stat('เข้า DM remission (แพทย์เลือก)', L.filter(remSel).length, 'var(--grn)')}
   </div>
@@ -1015,6 +1036,7 @@ function renderDash() {
     ${bar('สูบบุหรี่', L.filter(p => p.smoke).length, L.length, 'var(--amb)')}
    </div>
   </div>
+  ${dashUnit ? '' : unitTable(all, names)}
   <div class="card" style="margin-top:12px"><h3>ความคืบหน้าราย รพ.สต./หมู่</h3><table><tr><th>หน่วย</th><th>จำนวน</th><th>อ่านแล้ว</th><th>มีสัญญาณแดง</th></tr>
    ${Object.entries(units).map(([u, x]) => `<tr><td>${esc(u)}</td><td>${x.n}</td><td>${x.done} (${pct(x.done, x.n)}%)</td><td>${x.red}</td></tr>`).join('')}</table></div>`;
 }
