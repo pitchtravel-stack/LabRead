@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.14 (prototype) · 10 ธ.ค. 2569';
+const VERSION = 'v0.1.15 (prototype) · 10 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -527,6 +527,10 @@ function rebuild() {
   // HosXP
   const hxRows = []; for (const f of S.hx) { try { hxRows.push(...parseHx(f)); } catch (e) { console.error(e); } }
   const hxOnly = [];
+  // HbA1c ดึงย้อนหลังได้ไม่เกิน 12 เดือน นับจากวันตรวจล่าสุดในไฟล์ที่นำเข้า (ผลอื่นใช้การตรวจครั้งล่าสุดของแต่ละคน)
+  const isoD = d => /^\d{4}-\d{2}-\d{2}$/.test(d), latest = hxRows.reduce((a, h) => isoD(h.date) && h.date > a ? h.date : a, '');
+  const back = n => latest ? new Date(Date.parse(latest) - n * 864e5).toISOString().slice(0, 10) : '';
+  const cutoff = back(365), oldBefore = back(45);
   for (const h of hxRows) {
     let p = null, how = '';
     const rpN = x => x.rpName || x.name;
@@ -553,20 +557,53 @@ function rebuild() {
     if (!p) {
       const key = h.cid ? 'C' + h.cid : 'H' + normHN(h.hn);
       p = P[key];
+      if (!p && isoD(h.date) && h.date < oldBefore) continue;   // ผลเก่าของคนนอกไฟล์ รพ.สต. ไม่ต้องสร้างรายชื่อ
       if (!p) { p = P[key] = {key, cid: h.cid, cidOk: cidValid(h.cid), hn: h.hn, name: h.name, sex: sexOf(h.name), dx: new Set(), src: [], bp1: [], bp2: [], pulse: [], meds: [], notes: [], rpstLab: {}, dtx: [], files: new Set(), hxOnly: true};
         byCid[h.cid] = p; hxOnly.push(p); }
       how = 'ไม่มีในไฟล์ รพ.สต.';
     }
-    if (!p.lab || (h.date > (p.labDate || ''))) { p.lab = h.lab; p.labDate = h.date; p.hxHn = h.hn; p.hxName = h.name; p.match = how; if (h.name && how === 'CID') { p.rpName = p.rpName || p.name; p.name = h.name; p.sex = sexOf(h.name) || p.sex; } }
+    (p.hxList = p.hxList || []).push(h);
+    if (p.labDate == null || h.date > p.labDate) { p.labDate = h.date; p.hxHn = h.hn; p.hxName = h.name; p.match = how; if (h.name && how === 'CID') { p.rpName = p.rpName || p.name; p.name = h.name; p.sex = sexOf(h.name) || p.sex; } }
+  }
+  // ผลรอบล่าสุดของแต่ละคน (รวมแถวที่ห่างกันไม่เกิน 45 วัน) + HbA1c ค่าล่าสุดย้อนหลัง
+  for (const p of Object.values(P)) {
+    if (!p.hxList) continue;
+    const rows = [...p.hxList].sort((a, b) => b.date.localeCompare(a.date));
+    const from = isoD(p.labDate) ? new Date(Date.parse(p.labDate) - 45 * 864e5).toISOString().slice(0, 10) : '';
+    p.lab = {};
+    for (const h of rows) if (!isoD(h.date) || h.date >= from)
+      for (const [k, v] of Object.entries(h.lab)) if (k !== 'a1c' && p.lab[k] == null) p.lab[k] = v;
+    const a = rows.find(h => h.lab.a1c != null && !(isoD(h.date) && h.date < cutoff));
+    if (a) { p.lab.a1c = a.lab.a1c; p.a1cDate = a.date; p.a1cOld = isoD(a.date) && (a.date < from || a.date < oldBefore); }
+  }
+  // HbA1c ที่แพทย์กรอกเอง — ใช้เมื่อใหม่กว่าหรือเท่ากับค่าจาก HosXP และไม่เกิน 12 เดือน
+  for (const p of Object.values(P)) {
+    const m = S.a1cMan?.[p.key];
+    if (!m || m.date < (cutoff || yearAgo()) || (p.a1cDate && m.date < p.a1cDate)) continue;
+    p.lab = p.lab || {}; p.lab.a1c = m.v; p.a1cDate = m.date; p.a1cOld = true; p.a1cByHand = true;
   }
   for (const p of hxOnly) { if (p.lab && (p.lab.a1c != null)) p.dx.add('DM'); if (!p.dx.size) p.dx.add('?'); }
   const list = Object.values(P);
   for (const p of list) { p.dxFile = [...p.dx].sort(); p.dx = dxOf(p); p.files = [...p.files]; derive(p); }
   list.sort((a, b) => (a.src[0]?.fileId || 'z').localeCompare(b.src[0]?.fileId || 'z') || (a.src[0]?.sheet || '').localeCompare(b.src[0]?.sheet || '') || ((a.src[0]?.row0 ?? 1e9) - (b.src[0]?.row0 ?? 1e9)));
-  D = {list, by: Object.fromEntries(list.map(p => [p.key, p])), fileInfo, hxRows, hxOnly};
+  D = {list, by: Object.fromEntries(list.map(p => [p.key, p])), fileInfo, hxRows, hxOnly, latest};
 }
 
 /* ---------------- กลุ่มโรคที่แพทย์แก้ (รพ.สต. ใส่ผิดกลุ่ม) ---------------- */
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const yearAgo = () => { const d = new Date(); d.setDate(d.getDate() - 365); return isoLocal(d); };
+function saveA1c() {
+  const v = num($('#a1cVal').value), date = $('#a1cDate').value;
+  if (v == null || v < 3 || v > 20) return toast('ใส่ค่า HbA1c ระหว่าง 3–20');
+  const min = D.latest ? new Date(Date.parse(D.latest) - 365 * 864e5).toISOString().slice(0, 10) : yearAgo();
+  if (!date || date > isoLocal(new Date())) return toast('ใส่วันที่ตรวจ (ไม่เกินวันนี้)');
+  if (date < min) return toast('ผลเกิน 12 เดือน ไม่นำมาใช้');
+  const p = D.by[cur];
+  if (p.a1cDate && !p.a1cByHand && date < p.a1cDate) return toast('มีผลจาก HosXP ที่ใหม่กว่าแล้ว');
+  (S.a1cMan = S.a1cMan || {})[p.key] = {v, date}; applyA1c();
+}
+function delA1c() { delete S.a1cMan?.[cur]; applyA1c(); }
+function applyA1c() { markDirty(); rebuild(); renderList(); renderNav(); renderPatient(); }
 function dxOf(p) { const v = S.dxOvr?.[p.key]; return v ? v.split(',') : [...p.dxFile]; }
 const dxFixed = p => !!S.dxOvr?.[p.key] && p.dx.join() !== p.dxFile.join();
 // อยู่กลุ่ม DM แต่ไม่มียาเบาหวาน ไม่มี HbA1c และ FBS ไม่ถึง 126 → น่าสงสัยว่าลงผิดกลุ่ม (เตือนเฉย ๆ ไม่แก้ให้เอง)
@@ -619,7 +656,7 @@ function derive(p) {
   p.dxs = []; // diagnosis suggestions
   for (const c of (p.conflict || [])) A.push(['red', 'เลขบัตรไม่ตรงคน: ' + c]);
   if (p.cidMis) A.push(['amb', p.cidMis + ' — รวมเป็นคนเดียวกันด้วย HN/ชื่อ']);
-  if (!p.lab) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
+  if (!p.hxList) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
   else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
   if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
   if (p.cid && !p.cidOk) A.push(['inf', `เลขบัตรประชาชนในไฟล์ รพ.สต. (${p.cid}) ไม่ถูกต้องตามรูปแบบ`]);
@@ -647,7 +684,8 @@ function derive(p) {
   if (a1c != null) {
     st_.a1c = a1c < 7 ? 'grn' : a1c <= 8 ? 'amb' : 'red';
     if (isDM) {
-      p.dxs.push(a1c < 7 ? `T2DM controlled (HbA1c ${a1c})` : `T2DM uncontrolled (HbA1c ${a1c})`);
+      const when = p.a1cOld ? ' เมื่อ ' + thDate(p.a1cDate) : '';
+      p.dxs.push(a1c < 7 ? `T2DM controlled (HbA1c ${a1c}${when})` : `T2DM uncontrolled (HbA1c ${a1c}${when})`);
       if (a1c > 8) A.push(['red', `HbA1c ${a1c}% สูงกว่าเป้า`]); else if (a1c >= 7) A.push(['amb', `HbA1c ${a1c}% เกินเป้า 7% เล็กน้อย`]);
       if (a1c < 6.5 && (cls.has('su') || cls.has('ins')) && (p.age || 0) >= 65) A.push(['amb', `อายุ ${p.age} ปี HbA1c ${a1c}% ใช้ SU/Insulin — เสี่ยงน้ำตาลต่ำ พิจารณาลดยา`]);
     } else if (a1c >= 6.5) A.push(['red', `HbA1c ${a1c}% ≥6.5 ในผู้ที่ยังไม่วินิจฉัย DM`]);
@@ -685,7 +723,7 @@ function derive(p) {
   p.disc = {};
   for (const k of ['ldl', 'cr', 'egfr', 'a1c', 'uric']) {
     const a = num(p.rpstLab[k]), b = num(L[k]);
-    if (a != null && b != null && Math.abs(a - b) > 0.011) p.disc[k] = a;
+    if (a != null && b != null && !(k === 'a1c' && p.a1cOld) && Math.abs(a - b) > 0.011) p.disc[k] = a;
   }
   if (Object.keys(p.disc).length) A.push(['inf', 'ค่า lab ในไฟล์ รพ.สต. ไม่ตรง HosXP: ' + Object.entries(p.disc).map(([k, a]) => `${LABNAME[k]} ${a}→${num(L[k])}`).join(', ') + ' (ใช้ค่า HosXP)']);
   for (const n of p.notes) if (ABSENT.test(n) || /เสียชีวิต|ตาย|ติดเตียง|ติดบ้าน|รับยา\s*รพ/.test(n)) A.push(['inf', 'หมายเหตุ รพ.สต.: ' + n]);
@@ -784,7 +822,7 @@ function enterApp() {
 /* ---------------- page: import ---------------- */
 function renderImport() {
   const fi = D.fileInfo;
-  const matched = D.list.filter(p => p.lab && !p.hxOnly).length, noLab = D.list.filter(p => !p.lab).length, notCid = D.list.filter(p => p.lab && p.match && p.match !== 'CID' && !p.hxOnly).length;
+  const matched = D.list.filter(p => p.hxList && !p.hxOnly).length, noLab = D.list.filter(p => !p.hxList).length, notCid = D.list.filter(p => p.lab && p.match && p.match !== 'CID' && !p.hxOnly).length;
   const disc = D.list.filter(p => Object.keys(p.disc || {}).length).length;
   $('#pg-import').innerHTML = `
   <div class="grid" style="grid-template-columns:1fr 1fr;max-width:1100px">
@@ -795,7 +833,7 @@ function renderImport() {
     ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span>${(i.sheets || []).filter(s => !s.skipped).map(s => `<div class="sm" style="margin-top:4px">${esc(s.name)} · คอลัมน์ยา: <select onchange="setMedCol('${f.id}','${esc(s.name)}',this.value)"><option value="">อัตโนมัติ${s.medAuto !== 'manual' && s.cols.meds != null ? ' (' + XLSX.utils.encode_col(s.cols.meds) + ')' : ''}</option>${Array.from({length: s.maxc}, (_, c) => `<option value="${c}" ${s.medAuto === 'manual' && s.cols.meds === c ? 'selected' : ''}>${XLSX.utils.encode_col(c)}</option>`).join('')}</select> <span class="${s.nDrug ? 'mut' : 'v-red'}">${s.cols.meds == null ? 'ไม่พบคอลัมน์ยา' : 'พบยา ' + s.nDrug + ' รายการ'}</span></div>`).join('')}</div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
    </div>
    <div class="card"><h3>2) ไฟล์ผล lab จาก HosXP</h3>
-    <p class="sm mut">คอลัมน์ vstdate, hn, cid, ptname, FBS, LDL, Creatinine, eGFR, Urine_Albumin, Urine_Sugar, UMA, HbA1C, UricAcid · จับคู่ด้วย <b>CID</b> เป็นหลัก</p>
+    <p class="sm mut">คอลัมน์ vstdate, hn, cid, ptname, FBS, LDL, Creatinine, eGFR, Urine_Albumin, Urine_Sugar, UMA, HbA1C, UricAcid · จับคู่ด้วย <b>CID</b> เป็นหลัก<br>นำเข้าผล HbA1c ครั้งก่อนเพิ่มเป็นอีกไฟล์ได้ ระบบดึงค่าล่าสุดย้อนหลังไม่เกิน 12 เดือนพร้อมวันที่</p>
     <label class="drop ${S.hx.length ? 'ok' : ''}" style="display:block;cursor:pointer">🧪 เลือกไฟล์ .xlsx / .xls / .csv
      <input type="file" accept=".xlsx,.xls,.csv" multiple hidden onchange="addFiles(this.files,'hx')"></label>
     ${S.hx.map(f => `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${D.hxRows.filter(r => r.fileId === f.id).length} รายการผล lab</span></div><button class="ghost" onclick="rmFile('hx','${f.id}')">ลบ</button></div>`).join('')}
@@ -838,7 +876,7 @@ function filtered() {
     if (fs === 'pending' && o?.status === 'done') return false;
     if (fs === 'done' && o?.status !== 'done') return false;
     if (fs === 'red' && !p.nRed) return false;
-    if (fs === 'nolab' && p.lab) return false;
+    if (fs === 'nolab' && p.hxList) return false;
     if (fs === 'dxsus' && !dxSuspect(p)) return false;
     if (fs === 'dxfix' && !dxFixed(p)) return false;
     if (fs === 'absent' && !isAbsent(p)) return false;
@@ -856,7 +894,7 @@ function renderList() {
     const o = S.orders[p.key], done = o?.status === 'done';
     return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี${p.labDate ? ' · เจาะ ' + esc(thDate(p.labDate)) : ''}</span></div>
     <div style="text-align:right">${done ? '<span class="done">✓</span>' : ''}<br>${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')}</div>
-    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.lab ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${isAbsent(p) ? `<span class="badge b-amb">${/เสียชีวิต|ถึงแก่กรรม/.test(p.notes.join(' ')) ? 'เสียชีวิต' : /ติดเตียง/.test(p.notes.join(' ')) ? 'ติดเตียง' : 'ไม่มา'}</span>` : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''} ${dxFixed(p) ? '<span class="badge">แก้กลุ่มโรค</span>' : dxSuspect(p) ? '<span class="badge b-amb">กลุ่มผิด?</span>' : ''}</div></div>`;
+    <div class="sm">${p.nRed ? `<span class="dot" style="background:var(--red)"></span>${p.nRed}` : ''} ${p.nAmb ? `<span class="dot" style="background:#f0a020"></span>${p.nAmb}` : ''} ${!p.hxList ? '<span class="badge b-red">ไม่มี lab</span>' : ''} ${isAbsent(p) ? `<span class="badge b-amb">${/เสียชีวิต|ถึงแก่กรรม/.test(p.notes.join(' ')) ? 'เสียชีวิต' : /ติดเตียง/.test(p.notes.join(' ')) ? 'ติดเตียง' : 'ไม่มา'}</span>` : ''} ${p.hxOnly ? '<span class="badge">HosXP only</span>' : ''} ${remSel(p) ? '<span class="badge b-grn">DM Remission</span>' : p.rem?.cat ? '<span class="badge" title="guide แนะนำ — ยังไม่นับ">แนะนำ Rem.</span>' : ''} ${hasChange(p, o) ? '<span class="badge b-amb">ปรับยา</span>' : ''} ${dxFixed(p) ? '<span class="badge">แก้กลุ่มโรค</span>' : dxSuspect(p) ? '<span class="badge b-amb">กลุ่มผิด?</span>' : ''}</div></div>`;
   }).join('') || '<div class="empty">ไม่พบรายการ</div>';
 }
 function pick(k) { cur = k; renderList(); renderPatient(); $('#pview').scrollTop = 0; }
@@ -866,7 +904,8 @@ function labRow(p, k, unit, target) {
   const v = p.lab?.[k]; const s = p.st[k];
   const d = p.disc[k] != null ? `<span class="sm mut" title="ค่าที่ รพ.สต. บันทึก"> (รพ.สต. ${esc(p.disc[k])})</span>` : '';
   const shown = v == null || str(v) === '' ? '<span class="mut">–</span>' : `<span class="v-${s || 'x'}">${esc(qual(v) && num(v) == null ? qual(v) : v)}</span>`;
-  return `<tr><td>${LABNAME[k]}</td><td>${shown}${d}</td><td class="sm mut">${unit}</td><td class="sm mut">${target}</td></tr>`;
+  const when = k === 'a1c' && v != null && p.a1cDate && (p.a1cByHand || p.a1cDate !== p.labDate) ? `<br><span class="sm mut" style="white-space:nowrap">${esc(thDate(p.a1cDate))}${p.a1cByHand ? ' (กรอกเอง)' : ''}</span>` : '';
+  return `<tr><td>${LABNAME[k]}</td><td>${shown}${when}${d}</td><td class="sm mut">${unit}</td><td class="sm mut">${target}</td></tr>`;
 }
 function renderPatient() {
   const p = D.by[cur]; if (!p) return;
@@ -893,8 +932,9 @@ function renderPatient() {
     <span class="mut">Pulse</span><b>${p.pulse.join(' · ') || '–'}</b>
     <span class="mut">บุหรี่ / สุรา</span><b>${p.smoke ? '<span class="v-amb">สูบ</span>' : 'ไม่สูบ/ไม่ระบุ'} / ${p.alc ? '<span class="v-amb">ดื่ม</span>' : 'ไม่ดื่ม/ไม่ระบุ'}</b>
    </div></div>
-   <div class="card"><h3>ผล Lab (HosXP) <span class="sm mut">${p.labDate ? '· วันที่ตรวจเลือด ' + esc(thDate(p.labDate)) : p.lab ? '' : '· ไม่มีผล'}</span></h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
-    ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}</div>
+   <div class="card"><h3>ผล Lab (HosXP) <span class="sm mut">${p.labDate ? '· วันที่ตรวจเลือด ' + esc(thDate(p.labDate)) : p.hxList ? '' : '· ไม่มีผล'}</span></h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
+    ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}
+    <div class="row sm" style="margin-top:8px"><span>HbA1c ครั้งก่อน</span><input id="a1cVal" type="number" step="0.1" min="3" max="20" placeholder="%" style="width:70px" value="${esc(S.a1cMan?.[p.key]?.v ?? '')}"><input id="a1cDate" type="date" max="${isoLocal(new Date())}" value="${esc(S.a1cMan?.[p.key]?.date ?? '')}"><button onclick="saveA1c()">บันทึก</button>${S.a1cMan?.[p.key] ? `<button class="ghost" onclick="delA1c()">ลบ</button><span class="mut">กรอกไว้ ${esc(S.a1cMan[p.key].v)}% · ${esc(thDate(S.a1cMan[p.key].date))}</span>` : ''}</div></div>
    <div class="card"><h3>ความเสี่ยง</h3><div class="kv">
     <span class="mut">CKD (eGFR)</span><b class="v-${p.st.egfr || 'x'}">${p.ckd || '–'}</b>
     <span class="mut">Thai CV risk</span><b>${p.cv ? `<span class="v-${p.cv.col}">${p.cv.text} · ${p.cv.lv}</span><br><span class="sm mut">${p.cv.method}${p.cv.capped ? ` · อายุ ${p.age} ปี คำนวณที่ 70 (ค่าจริงอาจสูงกว่า)` : ''}${p.cv.smokeKnown ? '' : ' · ไม่มีข้อมูลบุหรี่ คิดเป็นไม่สูบ'}</span>` : `<span class="mut sm">– ${!p.age || p.age < 35 ? 'อายุ <35 ปี' : !p.sbp ? 'ไม่มี BP' : !p.sex ? 'ไม่ทราบเพศ' : 'ไม่มีรอบเอว/ส่วนสูง หรือ TC'}</span>`}</b>
@@ -1008,12 +1048,14 @@ function unitTable(all, names) {
   const row = (label, L) => {
     const dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
     const bp = ht.filter(p => p.sbp), a1 = dm.filter(p => num(p.lab?.a1c) != null), ld = dm.filter(p => num(p.lab?.ldl) != null), cv = L.filter(p => p.cv), eg = L.filter(p => num(p.lab?.egfr) != null);
-    return `<tr><td>${label}</td><td>${L.length}</td><td>${dm.length}</td><td>${ht.length}</td><td>${pc(L.filter(p => S.orders[p.key]?.status === 'done'), L)}</td><td>${pc(bp.filter(p => p.sbp < 140 && p.dbp < 90), bp)}</td><td>${pc(a1.filter(p => num(p.lab.a1c) < 7), a1)}</td><td>${pc(ld.filter(p => num(p.lab.ldl) < 100), ld)}</td><td>${pc(cv.filter(p => p.cv.pct >= 20), cv)}</td><td>${pc(eg.filter(p => num(p.lab.egfr) < 60), eg)}</td><td>${L.filter(p => !p.lab).length}</td><td>${L.filter(remSel).length}</td></tr>`;
+    return `<tr><td>${label}</td><td>${L.length}</td><td>${dm.length}</td><td>${ht.length}</td><td>${pc(L.filter(p => S.orders[p.key]?.status === 'done'), L)}</td><td>${pc(bp.filter(p => p.sbp < 140 && p.dbp < 90), bp)}</td><td>${pc(a1, dm)}</td><td>${pc(a1.filter(p => num(p.lab.a1c) < 7), dm)}</td><td>${pc(ld.filter(p => num(p.lab.ldl) < 100), ld)}</td><td>${pc(cv.filter(p => p.cv.pct >= 20), cv)}</td><td>${pc(eg.filter(p => num(p.lab.egfr) < 60), eg)}</td><td>${L.filter(p => !p.hxList).length}</td><td>${L.filter(remSel).length}</td></tr>`;
   };
   return `<div class="card" style="margin-top:12px;overflow-x:auto"><h3>เปรียบเทียบราย รพ.สต. <span class="sm mut">(คลิกชื่อเพื่อดูเฉพาะแห่ง)</span></h3><table>
-   <tr><th>รพ.สต.</th><th>จำนวน</th><th>DM</th><th>HT</th><th>อ่านแล้ว</th><th>HT: BP&lt;140/90</th><th>DM: A1c&lt;7</th><th>DM: LDL&lt;100</th><th>CV risk ≥20%</th><th>eGFR&lt;60</th><th>ไม่มี lab</th><th>Remission</th></tr>
+   <tr><th>รพ.สต.</th><th>จำนวน</th><th>DM</th><th>HT</th><th>อ่านแล้ว</th><th>HT: BP&lt;140/90</th><th>DM: ตรวจ A1c</th><th>DM: A1c&lt;7</th><th>DM: LDL&lt;100</th><th>CV risk ≥20%</th><th>eGFR&lt;60</th><th>ไม่มี lab</th><th>Remission</th></tr>
    ${names.map((u, i) => row(`<a href="#" onclick="setDashUnit(${i});return false">${esc(u)}</a>`, all.filter(p => unitOf(p) === u))).join('')}${row('<b>รวม</b>', all)}</table></div>`;
 }
+// วันเริ่มปีงบประมาณของข้อมูลชุดนี้
+const fyStart = () => { const d = D.latest || todayStr(); return `${+d.slice(5, 7) >= 10 ? +d.slice(0, 4) : +d.slice(0, 4) - 1}-10-01`; };
 function renderDash() {
   const all = D.list.filter(p => !p.hxOnly), names = dashUnits();
   if (!names.includes(dashUnit)) dashUnit = '';
@@ -1030,16 +1072,18 @@ function renderDash() {
   <div class="grid" style="grid-template-columns:1fr 1fr">
    <div class="card"><h3>ผลการควบคุมโรค</h3>
     ${bar('HT: BP < 140/90', wl(ht).filter(p => p.sbp < 140 && p.dbp < 90).length, wl(ht).length)}
-    ${bar('DM: HbA1c < 7%', dmA.filter(p => num(p.lab.a1c) < 7).length, dmA.length)}
+    ${bar('DM: มีผล HbA1c ใน 12 เดือน', dmA.length, dm.length)}
+    ${bar('DM: HbA1c < 7% (จาก DM ทุกราย)', dmA.filter(p => num(p.lab.a1c) < 7).length, dm.length)}
+    <div class="sm mut">คิดเฉพาะรายที่มีผล ${pct(dmA.filter(p => num(p.lab.a1c) < 7).length, dmA.length)}%${(() => { const n = dmA.filter(p => p.a1cDate < fyStart()).length; return n ? ` · ${n} รายใช้ผลก่อน ${thDate(fyStart())} (ถ้านับตามปีงบจะไม่รวม)` : ''; })()}</div>
     ${bar('DM: LDL < 100', dmL.filter(p => num(p.lab.ldl) < 100).length, dmL.length)}
     ${bar('DM: BP < 130/80', wl(dm).filter(p => p.sbp < 130 && p.dbp < 80).length, wl(dm).length)}
    </div>
    <div class="card"><h3>Thai CV risk</h3>${(() => { const cv = L.filter(p => p.cv); return ['ต่ำ', 'ปานกลาง', 'สูง', 'สูงมาก', 'สูงอันตราย'].map((lv, i) => bar(lv + ['  <10%', '  10–19%', '  20–29%', '  30–39%', '  ≥40%'][i], cv.filter(p => p.cv.lv === lv).length, cv.length, ['var(--grn)', 'var(--amb)', '#e57373', 'var(--red)', '#7f0000'][i])).join('') + `<div class="sm mut">ประเมินได้ ${cv.length}/${L.length} ราย · อายุ >70 ปี คำนวณที่อายุ 70</div>`; })()}</div>
    <div class="card"><h3>ภาวะแทรกซ้อน / ปัญหาที่พบ</h3>
     ${bar('eGFR < 60 (CKD 3+)', eg.filter(p => num(p.lab.egfr) < 60).length, eg.length, 'var(--red)')}
-    ${bar('Albuminuria/Proteinuria', L.filter(p => qPos(p.lab?.uma) || ['1+', '2+', '3+', '4+', 'pos'].includes(qual(p.lab?.ualb))).length, L.filter(p => p.lab).length, 'var(--red)')}
+    ${bar('Albuminuria/Proteinuria', L.filter(p => qPos(p.lab?.uma) || ['1+', '2+', '3+', '4+', 'pos'].includes(qual(p.lab?.ualb))).length, L.filter(p => p.hxList).length, 'var(--red)')}
     ${bar('HT: สงสัย DM รายใหม่ (FBS ≥126)', ht.filter(p => !p.dx.includes('DM') && num(p.lab?.fbs) >= 126).length, ht.filter(p => !p.dx.includes('DM')).length, 'var(--amb)')}
-    ${bar('ไม่มีผล lab', L.filter(p => !p.lab).length, L.length, 'var(--mut)')}
+    ${bar('ไม่มีผล lab', L.filter(p => !p.hxList).length, L.length, 'var(--mut)')}
     ${bar('ไม่มา / ไม่ได้เจาะ / เสียชีวิต / ติดเตียง (บันทึก รพ.สต.)', L.filter(isAbsent).length, L.length, 'var(--amb)')}
     ${bar('สูบบุหรี่', L.filter(p => p.smoke).length, L.length, 'var(--amb)')}
    </div>
@@ -1054,7 +1098,7 @@ function renderExport() {
   $('#pg-export').innerHTML = `<div style="max-width:900px">
   <div class="card"><h3>ส่งไฟล์ผลอ่านกลับ รพ.สต. (คงรูปแบบตารางเดิม)</h3>
    <p class="sm mut">ระบบเปิดไฟล์ต้นฉบับของ รพ.สต. แล้วเขียนคำสั่งแพทย์ลงช่อง “วินิจฉัยโดยแพทย์” ของผู้ป่วยแต่ละราย พร้อมเพิ่มชีต “รายการปรับยา” สรุปเฉพาะรายที่มีการเปลี่ยนแปลง · ข้อความเตือนจากเกณฑ์ <b>ไม่</b>ถูกส่งออก</p>
-   <label class="sm"><input type="checkbox" id="xFix" checked> แก้ค่า lab ในตารางให้ตรง HosXP (ไฮไลต์สีเหลืองเฉพาะช่องที่แก้/เติม)</label><br>
+   <label class="sm"><input type="checkbox" id="xFix" checked> แก้ค่า lab ในตารางให้ตรง HosXP (ไฮไลต์สีเหลืองเฉพาะช่องที่แก้/เติม · HbA1c ครั้งก่อน/กรอกเอง ใส่วันที่กำกับ)</label><br>
    <label class="sm"><input type="checkbox" id="xPend" checked> เขียนคำสั่งแพทย์เฉพาะรายที่กด “อ่านแล้ว” (แนะนำ)</label>
    <div style="margin-top:10px">${S.files.map(f => { const n = D.list.filter(p => p.files.includes(f.id)); const done = n.filter(p => S.orders[p.key]?.status === 'done').length;
      return `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><div><b>${esc(f.name)}</b><br><span class="sm mut">${n.length} ราย · อ่านแล้ว ${done}</span></div><button class="pri" onclick="exportRpst('${f.id}')">⬇ ดาวน์โหลด Excel</button></div>`; }).join('') || '<p class="mut">ยังไม่มีไฟล์ รพ.สต.</p>'}</div>
@@ -1099,7 +1143,7 @@ async function exportRpst(fid) {
         const c = ws.getCell(s.row0 + 1, col + 1); const old = c.value && typeof c.value === 'object' && 'result' in c.value ? c.value.result : c.value;
         const hn = num(hv), on = num(old);
         const same = hn != null ? on != null && Math.abs(hn - on) < 0.011 : qual(old) === qual(hv);
-        if (!same) { c.value = hn != null ? hn : (qual(hv) || str(hv)); const sty = JSON.parse(JSON.stringify(c.style || {})); sty.fill = yellow; c.style = sty; nFix++; }
+        if (!same) { const nv = hn != null ? hn : (qual(hv) || str(hv)); c.value = k === 'a1c' && p.a1cOld ? `${nv} (${thDate(p.a1cDate)})` : nv; const sty = JSON.parse(JSON.stringify(c.style || {})); sty.fill = yellow; c.style = sty; nFix++; }
       }
     }
     if (lines.length && (hasChange(p, o) || o.plan?.ref || o.plan?.labfu || remSel(p))) changes.push([p.src[0]?.sheet || '', p.hxHn || p.hn, p.name, o.dx || '', orderLines(p, o).filter(l => !/^Dx:/.test(l)).join('\n')]);
