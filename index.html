@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.13 (prototype) · 10 ธ.ค. 2569';
+const VERSION = 'v0.1.14 (prototype) · 10 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -308,6 +308,8 @@ const bareName = n => str(n).replace(PREFIX, '').replace(/\s+/g, '');
 const nameTok = n => str(n).replace(/\*.*$/, '').replace(PREFIX, '').trim().split(/\s+/).filter(t => t.length >= 2);
 function nameClose(a, b) { if (!str(a) || !str(b)) return false; if (bareName(a) === bareName(b)) return true; const A = nameTok(a), B = nameTok(b); return !!A[0] && A[0] === B[0]; } // ชื่อต้นตรง (นามสกุลซ้ำกันในครอบครัวได้)
 const hnEq = (a, b) => { const x = normHN(a), y = normHN(b); return !!x && x === y; };
+// ช่องสูบบุหรี่/ดื่ม: "ไม่สูบ" "เลิกแล้ว" "เคยสูบ" ต้องไม่นับเป็นสูบอยู่
+function yesNo(v) { const s = str(v).replace(/\s/g, ''); return s ? !/^(-+|0|no|n|x|✗|×)$|^(ไม่(?!เลิก|ได้เลิก)|เลิก|เคย|ปฏิเสธ|งด|หยุด|non|never|ex)/i.test(s) : null; }
 function sexOf(n) { n = str(n); if (/^(นาย|ด\.ช|เด็กชาย|mr\b)/i.test(n)) return 'M'; if (/^(นาง|น\.ส|ด\.ญ|เด็กหญิง|mrs|miss|ms)/i.test(n)) return 'F'; return null; }
 function qual(v) { const s = str(v).toLowerCase().replace(/\s/g, ''); if (!s) return null; if (/^(neg|negative|-|ลบ|n)$/.test(s)) return 'neg'; if (/^tr/.test(s)) return 'trace'; const m = s.match(/^\+?(\d)\+?$/); if (m) return m[1] + '+'; if (/^pos|positive|\+$/.test(s)) return 'pos'; return s; }
 const qPos = v => { const q = qual(v); return q && q !== 'neg'; };
@@ -442,7 +444,7 @@ function parseRpstFile(fileRec) {
         }
         const dt = str(cell(r, 'doc')); if (dt) rec.docText += (rec.docText ? '\n' : '') + dt;
       }
-      const yes = v => { const s = str(v); return s ? !/^(-|ไม่|0|no|n|x)$/i.test(s) : null; };
+      const yes = yesNo;
       rec.alc = yes(cell(r0, 'alc')); rec.smoke = yes(cell(r0, 'smoke')); rec.dlp = yes(cell(r0, 'dlp'));
       { const al = str(cell(r0, 'allergy')).replace(/^(-|ไม่มี|ปฏิเสธ|nkda|no)$/i, ''); if (al && /=/.test(al) && !/:/.test(al)) rec.notes.push(al); else rec.allergy = al; }
       if (cm.moo != null && str(cell(r0, 'moo'))) rec.moo = str(cell(r0, 'moo'));
@@ -584,14 +586,20 @@ function thaiCV(p, sbp) {
   const sex = p.sex || sexOf(p.hxName) || sexOf(p.rpName); if (!sex) return null;
   const age = Math.min(p.age, 70), capped = p.age > 70;
   const male = sex === 'M' ? 1 : 0, dm = p.dx.includes('DM') ? 1 : 0, sm = p.smoke ? 1 : 0;
-  const tc = num(p.lab?.tc);
+  // ขอบเขตตามหน้าเว็บรามา: SBP 70–220, TC ไม่เกิน 280
+  sbp = Math.min(Math.max(sbp, 70), 220);
+  const tc = Math.min(num(p.lab?.tc) || 0, 280);
+  // หน่วยที่ รพ.สต. กรอกต่างกัน: รอบเอว < 50 = นิ้ว (รามาใช้ ×2.5), ส่วนสูง < 3 = เมตร
+  const inch = p.waist > 0 && p.waist < 50, waist = inch ? p.waist * 2.5 : p.waist, ht = p.ht > 0 && p.ht < 3 ? p.ht * 100 : p.ht;
   let s, risk;
   if (tc) { s = 0.08183 * age + 0.39499 * male + 0.02084 * sbp + 0.69974 * dm + 0.00212 * tc + 0.41916 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.04423)); }
-  else if (p.waist && p.ht) { s = 0.079 * age + 0.128 * male + 0.019350987 * sbp + 0.58454 * dm + 3.512566 * (p.waist / p.ht) + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.712325)); }
-  else if (p.waist) { s = 0.08372 * age + 0.05988 * male + 0.02034 * sbp + 0.59953 * dm + 0.01283 * p.waist + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.31047)); }
+  else if (waist && ht) { s = 0.079 * age + 0.128 * male + 0.019350987 * sbp + 0.58454 * dm + 3.512566 * (waist / ht) + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.712325)); }
+  else if (waist) { s = 0.08372 * age + 0.05988 * male + 0.02034 * sbp + 0.59953 * dm + 0.01283 * waist + 0.459 * sm; risk = 1 - Math.pow(S0, Math.exp(s - 7.31047)); }
   else return null;
   const pct = risk * 100, [lv, col] = cvLevel(pct);
-  return {pct, lv, col, capped, method: tc ? 'ใช้ TC' : p.ht ? 'ใช้เอว/ส่วนสูง' : 'ใช้รอบเอว', smokeKnown: p.smoke != null};
+  // ต่ำกว่า 30% รายงานเป็นตัวเลข (ปัดลง ไม่ให้ข้ามระดับ) · ตั้งแต่ 30% รายงานเป็นช่วง
+  const text = pct >= 40 ? '≥40%' : pct >= 30 ? '30–<40%' : (Math.floor(pct * 10) / 10).toFixed(1) + '%';
+  return {pct, text, lv, col, capped, method: (tc ? 'ใช้ TC' : ht ? 'ใช้เอว/ส่วนสูง' : 'ใช้รอบเอว') + (!tc && inch ? ` · รอบเอว ${p.waist} น่าจะเป็นนิ้ว (คำนวณ ×2.5)` : ''), smokeKnown: p.smoke != null};
 }
 function derive(p) {
   const st = S.settings, A = []; // alerts: [level, text]
@@ -685,7 +693,7 @@ function derive(p) {
   if (p.allergy) A.push(['red', 'แพ้ยา: ' + p.allergy]);
   if (dxSuspect(p)) A.push(['amb', 'อยู่กลุ่ม DM แต่ไม่มียาเบาหวาน/ไม่มีผล HbA1c — ตรวจสอบว่าลงผิดกลุ่มหรือไม่ (แก้ที่ช่อง “กลุ่มโรค”)']);
   p.cv = thaiCV(p, p.sbp);
-  if (p.cv && p.cv.pct >= 20) { A.push([p.cv.pct >= 30 ? 'red' : 'amb', `Thai CV risk ${fmt(p.cv.pct, 1)}% — ${p.cv.lv}${p.cv.capped ? ' (คำนวณที่อายุ 70)' : ''}${!cls.has('statin') ? ' · ยังไม่ได้ statin' : ''}${!cls.has('asa') && p.cv.pct >= 30 ? ' · ประเมินความจำเป็น antiplatelet' : ''}`]); if (!p.dxs.includes('High CV risk')) p.dxs.push(`Thai CV risk ${fmt(p.cv.pct, 0)}% (${p.cv.lv})`); }
+  if (p.cv && p.cv.pct >= 20) { A.push([p.cv.pct >= 30 ? 'red' : 'amb', `Thai CV risk ${p.cv.text} — ${p.cv.lv}${p.cv.capped ? ' (คำนวณที่อายุ 70)' : ''}${!cls.has('statin') ? ' · ยังไม่ได้ statin' : ''}${!cls.has('asa') && p.cv.pct >= 30 ? ' · ประเมินความจำเป็น antiplatelet' : ''}`]); if (!p.dxs.includes('High CV risk')) p.dxs.push(`Thai CV risk ${p.cv.text} (${p.cv.lv})`); }
   p.st = st_;
   const ord = {red: 0, amb: 1, inf: 2, grn: 3}; A.sort((a, b) => ord[a[0]] - ord[b[0]]);
   p.alerts = A; p.nRed = A.filter(a => a[0] === 'red').length; p.nAmb = A.filter(a => a[0] === 'amb').length;
@@ -889,7 +897,7 @@ function renderPatient() {
     ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}</div>
    <div class="card"><h3>ความเสี่ยง</h3><div class="kv">
     <span class="mut">CKD (eGFR)</span><b class="v-${p.st.egfr || 'x'}">${p.ckd || '–'}</b>
-    <span class="mut">Thai CV risk</span><b>${p.cv ? `<span class="v-${p.cv.col}">${fmt(p.cv.pct, 1)}% · ${p.cv.lv}</span><br><span class="sm mut">${p.cv.method}${p.cv.capped ? ` · อายุ ${p.age} ปี คำนวณที่ 70 (ค่าจริงอาจสูงกว่า)` : ''}${p.cv.smokeKnown ? '' : ' · ไม่มีข้อมูลบุหรี่ คิดเป็นไม่สูบ'}</span>` : `<span class="mut sm">– ${!p.age || p.age < 35 ? 'อายุ <35 ปี' : !p.sbp ? 'ไม่มี BP' : !p.sex ? 'ไม่ทราบเพศ' : 'ไม่มีรอบเอว/ส่วนสูง หรือ TC'}</span>`}</b>
+    <span class="mut">Thai CV risk</span><b>${p.cv ? `<span class="v-${p.cv.col}">${p.cv.text} · ${p.cv.lv}</span><br><span class="sm mut">${p.cv.method}${p.cv.capped ? ` · อายุ ${p.age} ปี คำนวณที่ 70 (ค่าจริงอาจสูงกว่า)` : ''}${p.cv.smokeKnown ? '' : ' · ไม่มีข้อมูลบุหรี่ คิดเป็นไม่สูบ'}</span>` : `<span class="mut sm">– ${!p.age || p.age < 35 ? 'อายุ <35 ปี' : !p.sbp ? 'ไม่มี BP' : !p.sex ? 'ไม่ทราบเพศ' : 'ไม่มีรอบเอว/ส่วนสูง หรือ TC'}</span>`}</b>
     <span class="mut">ยาเบาหวาน</span><b>${p.dmDrugs} ชนิด</b>
     <span class="mut">กลุ่มยา</span><b class="sm">${[...p.cls].map(k => MEDLBL[k]).join(', ') || '–'}</b>
     ${isDM ? `<span class="mut">DM Remission (guide)</span><b>${rem.cat === 'A' ? '<span class="badge b-grn">A: พิจารณาลด/หยุดยา</span>' : rem.cat === 'B' ? '<span class="badge b-grn">B: เหมาะเข้าโปรแกรม</span>' : `<span class="sm mut">ไม่เข้าเกณฑ์${rem.ex.length ? ' — ' + esc(rem.ex.join(', ')) : ''}</span>`}</b>` : ''}
@@ -1139,7 +1147,7 @@ function renderSet() {
    <li><b>ป้องกัน XSS</b> — ข้อความทุกช่องจากไฟล์ถูก escape ก่อนแสดงผล</li>
    <li>ใช้บนเครื่อง PC ของโรงพยาบาล · ไม่ควรใช้บนเครื่องสาธารณะ · ไฟล์ Excel ที่ส่งออกเป็นข้อมูลส่วนบุคคล ควรส่ง รพ.สต. ผ่านช่องทางที่ปลอดภัย</li></ul>
    <div class="row" style="margin-top:10px"><button onclick="backupVault()">💾 สำรองข้อมูล (เข้ารหัส)</button><button onclick="changePw()">เปลี่ยนรหัสผ่าน</button><button onclick="wipeAll()" style="color:var(--red)">🗑 ลบข้อมูลทั้งหมดในเครื่องนี้</button></div></div>
-  <div class="card" style="grid-column:1/-1"><h3>หมายเหตุเกณฑ์ทางคลินิกที่ใช้แจ้งเตือน</h3><div class="sm mut">BP เป้า &lt;140/90 (DM &lt;130/80 ถ้าทนได้) · HbA1c &lt;7% · FBS DM 80–130 · LDL DM &lt;100 · eGFR จัด stage ตาม KDIGO · Metformin: eGFR 30–44 ไม่เกิน 1,000 มก./วัน, &lt;30 หยุด · ผู้ไม่เป็น DM: FBS ≥126 สงสัย DM, 100–125 IFG · Thai CV risk ใช้สูตร Rama-EGAT (เอว/ส่วนสูง เมื่อไม่มี TC) อายุ ≥35 ปี (อายุ >70 คำนวณที่ 70) · ระดับ: <10 ต่ำ, 10–19 ปานกลาง, 20–29 สูง, 30–39 สูงมาก, ≥40 สูงอันตราย — <b>ควรตรวจทานสูตรกับเครื่องคำนวณของรามาธิบดีก่อนใช้จริง</b></div></div></div>`;
+  <div class="card" style="grid-column:1/-1"><h3>หมายเหตุเกณฑ์ทางคลินิกที่ใช้แจ้งเตือน</h3><div class="sm mut">BP เป้า &lt;140/90 (DM &lt;130/80 ถ้าทนได้) · HbA1c &lt;7% · FBS DM 80–130 · LDL DM &lt;100 · eGFR จัด stage ตาม KDIGO · Metformin: eGFR 30–44 ไม่เกิน 1,000 มก./วัน, &lt;30 หยุด · ผู้ไม่เป็น DM: FBS ≥126 สงสัย DM, 100–125 IFG · Thai CV risk ใช้สูตร Rama-EGAT (เอว/ส่วนสูง เมื่อไม่มี TC) อายุ ≥35 ปี (อายุ >70 คำนวณที่ 70) · ระดับ: <10 ต่ำ, 10–19 ปานกลาง, 20–29 สูง, 30–39 สูงมาก, ≥40 สูงอันตราย — ค่า ≥30% รายงานเป็นช่วง · เทียบสูตรกับเว็บ Thai CV risk score ของรามาธิบดีเมื่อ 10 ธ.ค. 2569 · ไม่ใช้กับผู้ที่เป็นโรคหัวใจ/หลอดเลือดแล้ว</div></div></div>`;
 }
 function setSet(k, v) { S.settings[k] = v; for (const p of D.list) derive(p); markDirty(); renderNav(); }
 async function changePw() {
