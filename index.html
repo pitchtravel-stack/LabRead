@@ -187,7 +187,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.15 (prototype) · 10 ธ.ค. 2569';
+const VERSION = 'v0.1.16 (prototype) · 10 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1042,6 +1042,63 @@ function unitOf(p) {
   return u ? 'รพ.สต.' + u : (D.fileInfo[f]?.name || 'ไม่ระบุหน่วย');
 }
 function setDashUnit(i) { dashUnit = i < 0 ? '' : dashUnits()[i]; renderDash(); }
+/* ---- ตัวหารจาก HDC (ยอดรวมจาก MoPH Open Data ไม่มีข้อมูลรายคน) ---- */
+const HDC_ASOF = 'ปีงบ 2570 ประมวลผล 9 ธ.ค. 2569';
+// [รหัส, ชื่อหน่วยบริการ, ตำบล, DM, HT]
+const HDC_UNITS = [
+  ['06360', 'รพ.สต.ร้องกวาง', 'ร้องกวาง', 454, 1331], ['11166', 'รพ.ร้องกวาง', 'ร้องเข็ม', 353, 1101],
+  ['06361', 'รพ.สต.น้ำเลา', 'น้ำเลา', 345, 851], ['14304', 'รพ.สต.บ้านไผ่ย้อย', 'น้ำเลา', 146, 442],
+  ['06362', 'รพ.สต.บ้านเวียง', 'บ้านเวียง', 477, 1256], ['06363', 'รพ.สต.ปากห้วยอ้อย', 'บ้านเวียง', 21, 78], ['10367', 'สสช.ห้วยฮ่อม', 'บ้านเวียง', 74, 92],
+  ['06364', 'รพ.สต.ทุ่งศรี', 'ทุ่งศรี', 257, 647], ['06365', 'รพ.สต.แม่ยางตาล', 'แม่ยางตาล', 351, 956], ['06366', 'รพ.สต.บ้านแม่ยางเปี้ยว', 'แม่ยางฮ่อ', 185, 553],
+  ['06367', 'รพ.สต.บ้านไทรพร้าว', 'ไผ่โทน', 43, 151], ['06368', 'รพ.สต.ไผ่โทน', 'ไผ่โทน', 106, 310], ['06369', 'รพ.สต.บ้านวังปึ้ง', 'ไผ่โทน', 82, 300],
+  ['06370', 'รพ.สต.ห้วยแก๊ต', 'ห้วยโรง', 66, 230], ['06371', 'รพ.สต.ห้วยโรง', 'ห้วยโรง', 99, 274],
+  ['06372', 'รพ.สต.บ้านแม่ทราย', 'แม่ทราย', 107, 388], ['06373', 'รพ.สต.แม่ยางร้อง', 'แม่ยางร้อง', 151, 396], ['06374', 'รพ.สต.บ้านแม่ยางยวง', 'แม่ยางร้อง', 147, 352]];
+const hdcShort = t => t.replace(/โรงพยาบาลส่งเสริมสุขภาพตำบล|รพ\.สต\.|สสช\.|บ้าน(?!เวียง)|\s/g, '');
+// จับคู่ชื่อ รพ.สต. ในไฟล์กับหน่วยบริการ HDC ('-' = ผู้ใช้เลือกไม่นับ)
+function hdcCodeOf(name) {
+  if (S.hdcMap?.[name]) return S.hdcMap[name] === '-' ? '' : S.hdcMap[name];
+  const n = hdcShort(name), list = HDC_UNITS.filter(u => u[0] !== '11166');
+  const hit = list.find(u => hdcShort(u[1]) === n) || list.filter(u => u[0] !== '06360' && n.includes(hdcShort(u[1]))).sort((a, b) => b[1].length - a[1].length)[0];
+  return hit ? hit[0] : '';
+}
+const hdcNum = (u, i) => S.hdc?.[u[0]]?.[i] ?? u[3 + i];
+let hdcOpen = false;
+function setHdcNum(code, i, v) {
+  const o = (S.hdc = S.hdc || {})[code] = S.hdc[code] || {}, n = num(v);
+  if (n == null || n < 0) delete o[i]; else o[i] = Math.round(n);
+  markDirty(); renderDash();
+}
+function setHdcMap(i, v) { const name = dashUnits()[i]; S.hdcMap = S.hdcMap || {}; if (v) S.hdcMap[name] = v; else delete S.hdcMap[name]; markDirty(); renderDash(); }
+function hdcCard(all, names) {
+  const code = Object.fromEntries(names.map(n => [n, hdcCodeOf(n)]));
+  const by = {}; for (const p of all) { const c = code[unitOf(p)]; if (c) (by[c] = by[c] || []).push(p); }
+  const cell = (a, b) => b ? `<b>${Math.round(a * 100 / b)}%</b> <span class="sm mut">(${a}/${b})</span>` : '–';
+  const row = (label, units, bold) => {
+    const have = units.filter(u => by[u[0]]), L = have.flatMap(u => by[u[0]]);
+    const dm = L.filter(p => p.dx.includes('DM')), ht = L.filter(p => p.dx.includes('HT'));
+    const hd = have.reduce((t, u) => t + hdcNum(u, 0), 0), hh = have.reduce((t, u) => t + hdcNum(u, 1), 0);
+    const allD = units.reduce((t, u) => t + hdcNum(u, 0), 0), allH = units.reduce((t, u) => t + hdcNum(u, 1), 0);
+    const miss = units.length - have.length;
+    return `<tr${bold ? ' style="font-weight:700"' : ''}><td>${label}${have.length && miss ? ` <span class="sm mut">(นำเข้า ${have.length}/${units.length} แห่ง)</span>` : ''}</td>
+      <td>${allD}</td><td>${have.length ? dm.length : '–'}</td><td>${cell(dm.filter(p => p.hxList).length, hd)}</td><td>${cell(dm.filter(p => num(p.lab?.a1c) != null).length, hd)}</td>
+      <td>${allH}</td><td>${have.length ? ht.length : '–'}</td><td>${cell(ht.filter(p => p.hxList).length, hh)}</td></tr>`;
+  };
+  const rows = [...new Set(HDC_UNITS.map(u => u[2]))].map(t => {
+    const us = HDC_UNITS.filter(u => u[2] === t);
+    return us.length === 1 ? row(`ต.${t} <span class="sm mut">${us[0][1]}</span>`, us) : row('ต.' + t, us, true) + us.map(u => row('<span style="padding-left:16px">' + u[1] + '</span>', [u])).join('');
+  }).join('');
+  const lost = names.filter(n => !code[n]);
+  const old = all.filter(p => p.dx.includes('DM') && p.a1cDate && num(p.lab?.a1c) != null && p.a1cDate < fyStart()).length;
+  return `<div class="card" style="margin-top:12px;overflow:auto"><h3>ความครอบคลุมการตรวจ lab เทียบจำนวนผู้ป่วยใน HDC</h3>
+   <table class="lab"><tr><th>ตำบล / หน่วยบริการ</th><th>DM (HDC)</th><th>DM ในไฟล์</th><th>DM มีผล lab</th><th>DM มีผล HbA1c</th><th>HT (HDC)</th><th>HT ในไฟล์</th><th>HT มีผล lab</th></tr>${rows}${row('<b>รวมทั้งอำเภอ</b>', HDC_UNITS, true)}</table>
+   <div class="sm mut">ตัวหาร: HDC ${HDC_ASOF} (Typearea 1,3) · % คิดเฉพาะหน่วยที่นำเข้าไฟล์แล้ว ไฟล์ รพ.สต. อาจมีผู้ป่วยนอก Typearea 1,3${old ? ` · HbA1c มี ${old} รายเป็นผลก่อน ${thDate(fyStart())}` : ''}</div>
+   ${lost.length ? `<p class="sm v-red">ยังจับคู่ไม่ได้ ไม่ถูกนับในตารางนี้: ${lost.map(esc).join(' · ')}</p>` : ''}
+   <details class="sm" ${hdcOpen || lost.length ? 'open' : ''} ontoggle="hdcOpen=this.open" style="margin-top:8px"><summary>แก้ตัวหาร HDC / จับคู่ชื่อ รพ.สต.</summary>
+    <p><b>จับคู่ชื่อในไฟล์กับหน่วยบริการ</b></p>${names.map((n, i) => `<div class="row" style="margin:4px 0"><span style="min-width:220px">${esc(n)}</span><select onchange="setHdcMap(${i},this.value)"><option value="">อัตโนมัติ${!S.hdcMap?.[n] && code[n] ? ' (' + HDC_UNITS.find(u => u[0] === code[n])[1] + ')' : ''}</option><option value="-" ${S.hdcMap?.[n] === '-' ? 'selected' : ''}>ไม่นับ</option>${HDC_UNITS.map(u => `<option value="${u[0]}" ${S.hdcMap?.[n] === u[0] ? 'selected' : ''}>${u[1]}</option>`).join('')}</select></div>`).join('')}
+    <p><b>จำนวนผู้ป่วยใน HDC</b> (ลบค่าในช่องเพื่อกลับไปใช้ค่าเริ่มต้น)</p>
+    <table class="lab"><tr><th>หน่วยบริการ</th><th>DM</th><th>HT</th></tr>${HDC_UNITS.map(u => `<tr><td>${u[1]}</td>${[0, 1].map(i => `<td><input type="number" min="0" style="width:90px" value="${hdcNum(u, i)}" onchange="setHdcNum('${u[0]}',${i},this.value)"></td>`).join('')}</tr>`).join('')}</table>
+   </details></div>`;
+}
 const dashUnits = () => [...new Set(D.list.filter(p => !p.hxOnly).map(unitOf))].sort((a, b) => a.localeCompare(b, 'th'));
 function unitTable(all, names) {
   const pc = (a, b) => b.length ? `${Math.round(a.length * 100 / b.length)}% <span class="sm mut">(${a.length}/${b.length})</span>` : '–';
@@ -1088,7 +1145,7 @@ function renderDash() {
     ${bar('สูบบุหรี่', L.filter(p => p.smoke).length, L.length, 'var(--amb)')}
    </div>
   </div>
-  ${dashUnit ? '' : unitTable(all, names)}
+  ${dashUnit ? '' : unitTable(all, names) + hdcCard(all, names)}
   <div class="card" style="margin-top:12px"><h3>ความคืบหน้าราย รพ.สต./หมู่</h3><table><tr><th>หน่วย</th><th>จำนวน</th><th>อ่านแล้ว</th><th>มีสัญญาณแดง</th></tr>
    ${Object.entries(units).map(([u, x]) => `<tr><td>${esc(u)}</td><td>${x.n}</td><td>${x.done} (${pct(x.done, x.n)}%)</td><td>${x.red}</td></tr>`).join('')}</table></div>`;
 }
