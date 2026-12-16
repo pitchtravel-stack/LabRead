@@ -124,6 +124,7 @@ header .ttl{font-weight:600;font-size:17px}
    <input id="pw1" type="password" placeholder="ตั้งรหัสผ่าน" autocomplete="new-password">
    <input id="pw2" type="password" placeholder="ยืนยันรหัสผ่าน" autocomplete="new-password">
    <button class="pri" style="width:100%;margin-top:6px" onclick="createVault()">สร้างพื้นที่ทำงานที่เข้ารหัส</button>
+   <p class="sm mut" style="margin-top:10px">เคยอ่านผลไว้แล้ว? หลังสร้างพื้นที่ใหม่ นำไฟล์ Excel ที่เคยส่งออกกลับเข้าได้ที่หน้า “นำเข้าข้อมูล” ช่อง 3)</p>
   </div>
   <div id="lockOpen" hidden>
    <p class="sm">ใส่รหัสผ่านเพื่อปลดล็อกงานที่บันทึกไว้</p>
@@ -187,7 +188,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.16 (prototype) · 10 ธ.ค. 2569';
+const VERSION = 'v0.1.17 (prototype) · 16 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -268,7 +269,7 @@ async function restoreVault(file) {
   } catch (e) { $('#lockMsg').textContent = 'กู้คืนไม่สำเร็จ: ไฟล์ไม่ถูกต้องหรือรหัสผ่านผิด'; }
 }
 async function backupVault() {
-  await saveNow(); const rec = await IDB.get('vault');
+  S.lastBackup = new Date().toISOString(); await saveNow(); const rec = await IDB.get('vault');
   download(new Blob([JSON.stringify(rec)], {type: 'application/json'}), `labread_backup_${todayStr()}.rkvault`);
   toast('ดาวน์โหลดไฟล์สำรอง (เข้ารหัส) แล้ว');
 }
@@ -387,10 +388,12 @@ function findHeader(aoa, testA, testB, lim = 20) {
   for (let r = 0; r < Math.min(lim, aoa.length); r++) { const row = (aoa[r] || []).map(str); if (row.some(v => testA.test(v)) && row.some(v => testB.test(v))) return r; }
   return -1;
 }
+const LR_SHEETS = /^(รายการปรับยา|แก้กลุ่มโรค|DM remission)$/;
 function parseRpstFile(fileRec) {
   const wb = XLSX.read(fileRec.b64, {type: 'base64', cellDates: true});
   const out = {sheets: [], recs: []};
   for (const sn of wb.SheetNames) {
+    if (LR_SHEETS.test(sn)) { out.sheets.push({name: sn, skipped: true}); continue; }   // ชีตที่ LabRead เพิ่มตอนส่งออก ไม่ใช่รายชื่อผู้ป่วย
     const ws = wb.Sheets[sn]; const aoa = aoaOf(ws);
     const h = findHeader(aoa, /ชื่อ/, /^hn|id\s*code|เลขบัตร|cid/i);
     if (h < 0) { out.sheets.push({name: sn, skipped: true}); continue; }
@@ -576,6 +579,19 @@ function rebuild() {
     const a = rows.find(h => h.lab.a1c != null && !(isoD(h.date) && h.date < cutoff));
     if (a) { p.lab.a1c = a.lab.a1c; p.a1cDate = a.date; p.a1cOld = isoD(a.date) && (a.date < from || a.date < oldBefore); }
   }
+  // ไฟล์ผลอ่านเดิม (ส่งออกจาก LabRead แล้วนำกลับเข้า) — ใช้ค่า lab ในตาราง เฉพาะรายที่ไม่มีผล HosXP ในงานนี้
+  const expIds = new Set(S.files.filter(f => f.exp).map(f => f.id));
+  if (expIds.size) for (const p of Object.values(P)) {
+    if (p.hxList) continue;
+    const src = Object.assign({}, ...p.src.filter(s => expIds.has(s.fileId)).map(s => s.rpstLab));
+    const lab = {}; let ad = '';
+    for (const [k, v] of Object.entries(src)) {
+      if (k === 'a1c') { const a = a1cParse(v); if (a) { lab.a1c = a.v; ad = a.date; } }
+      else if (num(v) != null || /^(neg|trace|pos|\d\+)$/.test(qual(v) || '')) lab[k] = v;
+    }
+    if (!Object.keys(lab).length) continue;
+    p.lab = lab; p.hxList = []; p.labExp = true; if (ad) { p.a1cDate = ad; p.a1cOld = true; }
+  }
   // HbA1c ที่แพทย์กรอกเอง — ใช้เมื่อใหม่กว่าหรือเท่ากับค่าจาก HosXP และไม่เกิน 12 เดือน
   for (const p of Object.values(P)) {
     const m = S.a1cMan?.[p.key];
@@ -659,6 +675,7 @@ function derive(p) {
   if (!p.hxList) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
   else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
   if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
+  if (p.labExp) A.push(['inf', 'ค่า lab มาจากไฟล์ผลอ่านเดิมที่นำเข้า (ไม่มีไฟล์ HosXP ของรายนี้ในงาน)']);
   if (p.cid && !p.cidOk) A.push(['inf', `เลขบัตรประชาชนในไฟล์ รพ.สต. (${p.cid}) ไม่ถูกต้องตามรูปแบบ`]);
   // BP
   if (p.sbp) {
@@ -766,6 +783,7 @@ function getOrd(key) {
 }
 const ACT = {keep: 'คงเดิม', inc: 'เพิ่ม', dec: 'ลด', chg: 'เปลี่ยน', stop: 'หยุด'};
 function orderLines(p, o) {
+  if (o.raw) return o.raw.split('\n').map(str).filter(Boolean);   // ข้อความเดิมจากไฟล์ผลอ่านที่นำเข้า (ถอดเป็นช่องได้ไม่ครบ)
   const L = [];
   if (o.dx) L.push('Dx: ' + o.dx.trim().replace(/\n+/g, ', '));
   const kept = [], chg = [];
@@ -830,7 +848,7 @@ function renderImport() {
     <p class="sm mut">ใช้: อายุ น้ำหนัก ส่วนสูง เอว BP Pulse การรักษาปัจจุบัน แอลกอฮอล์ บุหรี่ · <b>ไม่ใช้ค่า lab</b> · เพิ่มได้หลายไฟล์ (หลาย รพ.สต./หลายหมู่)</p>
     <label class="drop ${S.files.length ? 'ok' : ''}" style="display:block;cursor:pointer">📄 เลือกไฟล์ .xlsx / .xls
      <input type="file" accept=".xlsx,.xls" multiple hidden onchange="addFiles(this.files,'rpst')"></label>
-    ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span>${(i.sheets || []).filter(s => !s.skipped).map(s => `<div class="sm" style="margin-top:4px">${esc(s.name)} · คอลัมน์ยา: <select onchange="setMedCol('${f.id}','${esc(s.name)}',this.value)"><option value="">อัตโนมัติ${s.medAuto !== 'manual' && s.cols.meds != null ? ' (' + XLSX.utils.encode_col(s.cols.meds) + ')' : ''}</option>${Array.from({length: s.maxc}, (_, c) => `<option value="${c}" ${s.medAuto === 'manual' && s.cols.meds === c ? 'selected' : ''}>${XLSX.utils.encode_col(c)}</option>`).join('')}</select> <span class="${s.nDrug ? 'mut' : 'v-red'}">${s.cols.meds == null ? 'ไม่พบคอลัมน์ยา' : 'พบยา ' + s.nDrug + ' รายการ'}</span></div>`).join('')}</div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
+    ${S.files.map(f => { const i = fi[f.id] || {}; return `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b>${f.exp ? ' <span class="badge">ผลอ่านเดิม</span>' : ''}<br><span class="sm mut">${i.err ? '⚠ อ่านไม่ได้: ' + esc(i.err) : `${esc(i.unit ? 'รพ.สต.' + i.unit : '')} · ${(i.sheets || []).filter(s => !s.skipped).map(s => `${esc(s.name)} (${s.dx} ${s.count} ราย)`).join(', ')}`}</span>${(i.sheets || []).filter(s => !s.skipped).map(s => `<div class="sm" style="margin-top:4px">${esc(s.name)} · คอลัมน์ยา: <select onchange="setMedCol('${f.id}','${esc(s.name)}',this.value)"><option value="">อัตโนมัติ${s.medAuto !== 'manual' && s.cols.meds != null ? ' (' + XLSX.utils.encode_col(s.cols.meds) + ')' : ''}</option>${Array.from({length: s.maxc}, (_, c) => `<option value="${c}" ${s.medAuto === 'manual' && s.cols.meds === c ? 'selected' : ''}>${XLSX.utils.encode_col(c)}</option>`).join('')}</select> <span class="${s.nDrug ? 'mut' : 'v-red'}">${s.cols.meds == null ? 'ไม่พบคอลัมน์ยา' : 'พบยา ' + s.nDrug + ' รายการ'}</span></div>`).join('')}</div><button class="ghost" onclick="rmFile('files','${f.id}')">ลบ</button></div>`; }).join('')}
    </div>
    <div class="card"><h3>2) ไฟล์ผล lab จาก HosXP</h3>
     <p class="sm mut">คอลัมน์ vstdate, hn, cid, ptname, FBS, LDL, Creatinine, eGFR, Urine_Albumin, Urine_Sugar, UMA, HbA1C, UricAcid · จับคู่ด้วย <b>CID</b> เป็นหลัก<br>นำเข้าผล HbA1c ครั้งก่อนเพิ่มเป็นอีกไฟล์ได้ ระบบดึงค่าล่าสุดย้อนหลังไม่เกิน 12 เดือนพร้อมวันที่</p>
@@ -838,6 +856,14 @@ function renderImport() {
      <input type="file" accept=".xlsx,.xls,.csv" multiple hidden onchange="addFiles(this.files,'hx')"></label>
     ${S.hx.map(f => `<div class="row" style="margin-top:8px;justify-content:space-between"><div><b>${esc(f.name)}</b><br><span class="sm mut">${D.hxRows.filter(r => r.fileId === f.id).length} รายการผล lab</span></div><button class="ghost" onclick="rmFile('hx','${f.id}')">ลบ</button></div>`).join('')}
    </div>
+  </div>
+  <div class="card" style="max-width:1100px;margin-top:12px"><h3>3) นำเข้าผลอ่านเดิม (ไฟล์ Excel ที่ส่งออกจากระบบนี้)</h3>
+   <p class="sm mut" style="margin-top:0">ใช้เมื่อข้อมูลในเบราว์เซอร์หาย/ลืมรหัส · เลือกไฟล์ “…_ผลอ่านแพทย์_….xlsx” (ใช้แทนไฟล์ รพ.สต. ต้นฉบับได้เลย) และไฟล์ “DM_remission_….xlsx” ได้หลายไฟล์พร้อมกัน<br>
+   ระบบนำคำสั่งแพทย์ในช่อง “วินิจฉัยโดยแพทย์” กลับมาเป็นสถานะ <b>อ่านแล้ว</b> · กลุ่มโรคที่แพทย์แก้ · รายที่แพทย์ติ๊ก DM remission · ค่า lab ในตารางใช้เฉพาะรายที่ไม่มีไฟล์ HosXP<br>
+   รายที่อ่านแล้วในงานปัจจุบัน <b>ไม่ถูกทับ</b> · จับคู่ผู้ป่วยด้วยเลขบัตร/HN แบบเดียวกับไฟล์ รพ.สต. · ประมวลผลในเครื่องนี้เท่านั้น</p>
+   <label class="drop" style="display:block;cursor:pointer">📂 เลือกไฟล์ผลอ่านเดิม .xlsx
+    <input type="file" accept=".xlsx" multiple hidden onchange="importOld(this.files);this.value=''"></label>
+   ${impMsg ? `<div class="alert inf" style="margin-top:8px;white-space:pre-line">${esc(impMsg)}</div>` : ''}
   </div>
   ${D.list.length ? `<div class="card" style="max-width:1100px;margin-top:12px"><h3>ผลการจับคู่ข้อมูล</h3>
    <div class="grid" style="grid-template-columns:repeat(5,1fr)">
@@ -857,6 +883,109 @@ async function addFiles(fl, kind) {
     (kind === 'rpst' ? S.files : S.hx).push(rec);
   }
   rebuild(); markDirty(); renderImport(); renderNav(); toast('นำเข้าแล้ว — พบผู้ป่วย ' + D.list.length + ' ราย');
+}
+/* ---------------- นำเข้าผลอ่านเดิม (Excel ที่ส่งออกจาก LabRead) ---------------- */
+let impMsg = '';
+function a1cParse(v) {   // "7.2" หรือ "7.2 (12 พ.ย. 69)" ที่ระบบเขียนตอนส่งออก
+  if (typeof v === 'number') return isFinite(v) ? {v, date: ''} : null;
+  const m = str(v).match(/^(\d+(?:\.\d+)?)\s*(?:\(\s*(\d{1,2})\s*(\S+?)\s*(\d{2,4})\s*\))?$/); if (!m) return null;
+  let date = ''; const mo = TH_MON.indexOf(m[3]);
+  if (m[2] && mo >= 0) { let y = +m[4]; if (y < 100) y += 2500; if (y > 2400) y -= 543; date = `${y}-${String(mo + 1).padStart(2, '0')}-${String(+m[2]).padStart(2, '0')}`; }
+  return {v: +m[1], date};
+}
+const linesOf = t => str(t).split('\n').flatMap(l => l.split(' / ')).map(str).filter(Boolean);
+function parseOldOrder(p, txt, nrow) {   // ถอดข้อความที่ orderLines() เขียนไว้ กลับเป็นช่องคำสั่งแพทย์
+  const o = {status: 'done', dx: '', meds: {}, add: [], plan: {rpst: false, ref: false, rem: false, labfu: ''}, note: '', readAt: null, by: '', impAt: new Date().toISOString()};
+  const short = p.meds.map(m => m.replace(/\s*\(\s*(\d)/, '($1').replace(/\s+/g, ' ')), rest = [];
+  const AR = {'↑': 'inc', '↓': 'dec', '⇄': 'chg'};
+  const planPart = t => t === 'รับยาต่อ รพ.สต.' || t === 'ส่งพบแพทย์ รพ.' || t === 'เข้าโปรแกรม DM remission' || /^F\/U .+ ที่ รพ\.$/.test(t);
+  for (const l of linesOf(txt)) {
+    let m;
+    if ((m = l.match(/^Dx:\s*(.*)$/))) o.dx = m[1];
+    else if (l === 'ยาเดิม' || /^คงเดิม: /.test(l)) { /* ยาที่ไม่ได้ระบุการเปลี่ยน = คงเดิมอยู่แล้ว */ }
+    else if ((m = l.match(/^✕ หยุด (.+)$/)) && short.includes(m[1])) o.meds[short.indexOf(m[1])] = {a: 'stop'};
+    else if ((m = l.match(/^([↑↓⇄]) (.+?) → (.*)$/)) && short.includes(m[2])) o.meds[short.indexOf(m[2])] = {a: AR[m[1]], t: m[3] === '(ระบุ)' ? '' : m[3]};
+    else if ((m = l.match(/^\+ (.+)$/))) o.add.push(m[1]);
+    else if (l.split(' · ').every(planPart)) for (const t of l.split(' · ')) {
+      if (t === 'รับยาต่อ รพ.สต.') o.plan.rpst = true; else if (t === 'ส่งพบแพทย์ รพ.') o.plan.ref = true;
+      else if (t === 'เข้าโปรแกรม DM remission') o.plan.rem = true; else o.plan.labfu = t.replace(/^F\/U /, '').replace(/ ที่ รพ\.$/, '');
+    }
+    else rest.push(l);
+  }
+  o.note = rest.join(' / ');
+  // ตรวจย้อน: จัดบรรทัดแบบเดียวกับตอนส่งออก ถ้าไม่ตรงต้นฉบับ (เช่น คอลัมน์ยาอ่านต่างจากเดิม) ให้ใช้ข้อความเดิมตามต้นฉบับ
+  const L = orderLines(p, o), fit = L.length <= nrow ? L : [...L.slice(0, nrow - 1), L.slice(nrow - 1).join(' / ')];
+  if (fit.join('\n') !== str(txt)) o.raw = str(txt);
+  return o;
+}
+function findPt(hn, nm) {
+  const L = D.list.filter(p => (hn && (hnEq(p.hn, hn) || hnEq(p.hxHn, hn))));
+  const byName = x => nameClose(x.rpName || x.name, nm) || nameClose(x.name, nm);
+  if (L.length) return L.find(byName) || (L.length === 1 && !nm ? L[0] : null);
+  const N = D.list.filter(p => str(nm) && (bareName(p.name) === bareName(nm) || bareName(p.rpName) === bareName(nm)));
+  return N.length === 1 ? N[0] : null;
+}
+async function importOld(fl) {
+  const W = [], log = [];
+  for (const f of fl) {
+    try { const ab = await f.arrayBuffer(); W.push({f, ab, wb: XLSX.read(ab, {type: 'array'})}); }
+    catch (e) { log.push(`⚠ ${f.name}: เปิดไฟล์ไม่ได้`); }
+  }
+  // 1) ไฟล์ รพ.สต. ที่ส่งออกแล้ว (มีชีต "รายการปรับยา")
+  const added = [];
+  for (const x of W.filter(x => x.wb.SheetNames.includes('รายการปรับยา'))) {
+    if (S.files.some(g => g.name === x.f.name)) { log.push(`ข้าม ${x.f.name}: นำเข้าไว้แล้ว`); continue; }
+    const rec = {id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: x.f.name, b64: b64e(x.ab), added: new Date().toISOString(), exp: true};
+    S.files.push(rec); added.push({rec, wb: x.wb});
+  }
+  rebuild();
+  let nDx = 0;   // กลุ่มโรคที่แพทย์แก้ (ชีต "แก้กลุ่มโรค")
+  for (const {wb} of added) {
+    const ws = wb.Sheets['แก้กลุ่มโรค']; if (!ws) continue;
+    for (const r of XLSX.utils.sheet_to_json(ws, {header: 1, defval: null}).slice(1)) {
+      const p = findPt(str(r[1]), str(r[2])), v = str(r[4]).replace(/\s*\+\s*/g, ',');
+      if (p && /^(DM|HT|DM,HT)$/.test(v) && !S.dxOvr?.[p.key]) { (S.dxOvr = S.dxOvr || {})[p.key] = v; nDx++; }
+    }
+  }
+  if (nDx) rebuild();
+  const remKeys = new Set(); let nNew = 0, nKeep = 0, nRaw = 0;
+  for (const {rec} of added) {
+    let n = 0;
+    for (const p of D.list.filter(p => p.files.includes(rec.id))) {
+      const s = p.src.find(s => s.fileId === rec.id && str(s.docText)); if (!s) continue;
+      if (S.orders[p.key]?.status === 'done') { nKeep++; continue; }
+      const o = parseOldOrder(p, s.docText, s.row1 - s.row0 + 1); S.orders[p.key] = o; nNew++; n++; if (o.raw) nRaw++;
+      if (o.plan.rem && p.dx.includes('DM')) remKeys.add(p.key);
+    }
+    log.push(`✓ ${rec.name}: ผู้ป่วย ${D.list.filter(p => p.files.includes(rec.id)).length} ราย · มีคำสั่งแพทย์ ${n} ราย`);
+  }
+  // 2) ไฟล์รายชื่อ DM remission ที่ส่งออกไว้
+  let nMiss = 0;
+  for (const x of W.filter(x => x.wb.SheetNames.includes('DM remission'))) {
+    const aoa = XLSX.utils.sheet_to_json(x.wb.Sheets['DM remission'], {header: 1, defval: null}), H = (aoa[0] || []).map(str), c = t => H.indexOf(t);
+    let n = 0;
+    for (const r of aoa.slice(1)) {
+      if (!str(r[c('HN')]) && !str(r[c('ชื่อ-สกุล')])) continue;
+      const p = findPt(str(r[c('HN')]), str(r[c('ชื่อ-สกุล')]));
+      if (!p || !p.dx.includes('DM')) { nMiss++; continue; }
+      getOrd(p.key).plan.rem = true; remKeys.add(p.key); n++;
+      const d5 = str(r[c('DM ≤5 ปี')]) === '✓', dec = str(r[c('แนวทาง')]);
+      if (d5 || dec) S.rem[p.key] = {...(S.rem[p.key] || {}), ...(d5 ? {dur5: true} : {}), ...(dec ? {dec} : {})};
+    }
+    log.push(`✓ ${x.f.name}: DM remission ${n} ราย`);
+  }
+  for (const x of W.filter(x => !x.wb.SheetNames.includes('รายการปรับยา') && !x.wb.SheetNames.includes('DM remission')))
+    log.push(`⚠ ${x.f.name}: ไม่ใช่ไฟล์ที่ส่งออกจากระบบนี้ (ไม่มีชีต “รายการปรับยา” หรือ “DM remission”) — ไฟล์ รพ.สต./HosXP ปกติ ให้นำเข้าที่ช่อง 1) หรือ 2)`);
+  const sum = [];
+  if (nNew) sum.push(`นำผลอ่านกลับมา ${nNew} ราย (สถานะอ่านแล้ว)`);
+  if (nKeep) sum.push(`ข้าม ${nKeep} ราย เพราะอ่านแล้วในงานปัจจุบัน`);
+  if (nDx) sum.push(`กลุ่มโรคที่แพทย์แก้ ${nDx} ราย`);
+  if (remKeys.size) sum.push(`DM remission (แพทย์เลือก) ${remKeys.size} ราย`);
+  if (nMiss) sum.push(`รายชื่อ DM remission ที่หาผู้ป่วยไม่พบ ${nMiss} ราย — นำเข้าไฟล์ผลอ่านของ รพ.สต. นั้นก่อน แล้วนำเข้าไฟล์ remission อีกครั้ง`);
+  if (nRaw) sum.push(`${nRaw} ราย ใช้ข้อความเดิมตามต้นฉบับ (ถอดเป็นช่องได้ไม่ครบ)`);
+  impMsg = [...log, ...(sum.length ? ['', ...sum] : [])].join('\n');
+  rebuild(); markDirty(); renderImport(); renderNav();
+  toast(nNew || remKeys.size ? `นำผลอ่านเดิมกลับมาแล้ว ${nNew} ราย` : 'ไม่พบผลอ่านที่นำเข้าได้', 3000);
 }
 function setMedCol(fid, sn, v) { S.colmap = S.colmap || {}; S.colmap[fid] = S.colmap[fid] || {}; S.colmap[fid][sn] = {...(S.colmap[fid][sn] || {}), meds: v}; rebuild(); markDirty(); renderImport(); renderNav(); }
 function rmFile(arr, id) { if (!confirm('ลบไฟล์นี้ออกจากงาน? (ผลการอ่านของแพทย์ยังเก็บไว้)')) return; S[arr] = S[arr].filter(f => f.id !== id); rebuild(); markDirty(); renderImport(); renderNav(); }
@@ -915,7 +1044,7 @@ function renderPatient() {
   for (const k of ['tc', 'hdl', 'tg', 'k']) if (p.lab?.[k] != null) labs.push([k, '', '']);
   const rem = p.rem;
   $('#pview').innerHTML = `
-  <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''}</div>
+  <div class="ph"><div style="flex:1;min-width:260px"><div class="nm">${esc(p.name)} ${p.dx.map(d => `<span class="badge b-${d === 'DM' ? 'dm' : 'ht'}">${d}</span>`).join(' ')} ${o.status === 'done' ? '<span class="badge b-grn">✓ อ่านแล้ว</span>' : ''} ${o.impAt ? '<span class="badge" title="ผลอ่านนำเข้าจากไฟล์ Excel ที่ส่งออกไว้">นำเข้าจากไฟล์เดิม</span>' : ''}</div>
    <div class="sm mut">${p.sex === 'M' ? 'ชาย' : p.sex === 'F' ? 'หญิง' : `<a href="#" onclick="setSex();return false">ระบุเพศ</a>`} · อายุ ${p.age ?? '–'} ปี · HN ${esc(p.hxHn || p.hn)}${p.hxHn && normHN(p.hxHn) !== normHN(p.hn) && p.hn ? ` (ไฟล์ รพ.สต.: ${esc(p.hn)})` : ''} · CID <span class="cid" title="คลิกเพื่อแสดง/ซ่อน" onclick="this.textContent=this.textContent.includes('x')?'${esc(cidShow(p.cid).includes('x') ? p.cid : cidShow(p.cid))}':'${esc(cidShow(p.cid))}'">${esc(cidShow(p.cid))}</span>
    ${p.allergy ? `<br><span class="badge b-red">⚠ แพ้ยา: ${esc(p.allergy)}</span>` : ''}<br>${p.moo ? 'ม.' + esc(p.moo) + ' ' : ''}${esc(p.address || '')} ${p.src[0] ? `· ${esc(p.src.map(s => s.sheet).join(', '))}` : ''} ${p.labDate ? `· วันเจาะเลือด ${esc(thDate(p.labDate))}` : ''}</div>
    <div class="row sm" style="margin-top:6px"><label>กลุ่มโรค <select onchange="setDxGroup(this.value)">${[...(['DM', 'HT', 'DM,HT'].includes(p.dxFile.join()) ? [] : [p.dxFile.join()]), 'DM', 'HT', 'DM,HT'].map(v => `<option value="${v}" ${p.dx.join() === v ? 'selected' : ''}>${v.replace(',', ' + ')}</option>`).join('')}</select></label>
@@ -932,7 +1061,7 @@ function renderPatient() {
     <span class="mut">Pulse</span><b>${p.pulse.join(' · ') || '–'}</b>
     <span class="mut">บุหรี่ / สุรา</span><b>${p.smoke ? '<span class="v-amb">สูบ</span>' : 'ไม่สูบ/ไม่ระบุ'} / ${p.alc ? '<span class="v-amb">ดื่ม</span>' : 'ไม่ดื่ม/ไม่ระบุ'}</b>
    </div></div>
-   <div class="card"><h3>ผล Lab (HosXP) <span class="sm mut">${p.labDate ? '· วันที่ตรวจเลือด ' + esc(thDate(p.labDate)) : p.hxList ? '' : '· ไม่มีผล'}</span></h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
+   <div class="card"><h3>ผล Lab (${p.labExp ? 'จากไฟล์ผลอ่านเดิม' : 'HosXP'}) <span class="sm mut">${p.labDate ? '· วันที่ตรวจเลือด ' + esc(thDate(p.labDate)) : p.hxList ? '' : '· ไม่มีผล'}</span></h3><table class="lab"><tr><th>รายการ</th><th>ผล</th><th></th><th>เป้า</th></tr>${labs.map(l => labRow(p, ...l)).join('')}</table>
     ${!isDM ? '<div class="sm mut">*LDL เป้าใน HT ขึ้นกับ CV risk</div>' : ''}
     <div class="row sm" style="margin-top:8px"><span>HbA1c ครั้งก่อน</span><input id="a1cVal" type="number" step="0.1" min="3" max="20" placeholder="%" style="width:70px" value="${esc(S.a1cMan?.[p.key]?.v ?? '')}"><input id="a1cDate" type="date" max="${isoLocal(new Date())}" value="${esc(S.a1cMan?.[p.key]?.date ?? '')}"><button onclick="saveA1c()">บันทึก</button>${S.a1cMan?.[p.key] ? `<button class="ghost" onclick="delA1c()">ลบ</button><span class="mut">กรอกไว้ ${esc(S.a1cMan[p.key].v)}% · ${esc(thDate(S.a1cMan[p.key].date))}</span>` : ''}</div></div>
    <div class="card"><h3>ความเสี่ยง</h3><div class="kv">
@@ -965,6 +1094,7 @@ function renderPatient() {
     <label>F/U lab ที่ รพ. <input list="labfu" style="width:200px" value="${esc(o.plan.labfu || '')}" oninput="setPlan('labfu',this.value)" placeholder="เช่น Cr 3 ด."></label>
    </div>
    <textarea rows="2" style="margin-top:8px" placeholder="หมายเหตุถึง รพ.สต. (เช่น นัดเจาะซ้ำ, แนะนำลดเค็ม)" oninput="setO('note',this.value)">${esc(o.note)}</textarea>
+   ${o.raw ? `<div class="alert amb" style="margin-top:8px">ข้อความด้านล่างนำเข้าจากไฟล์เดิมตามต้นฉบับ การแก้ในช่องด้านบนจะยังไม่เปลี่ยนข้อความนี้ <button onclick="unRaw()">ใช้ช่องแก้ไขแทน</button></div>` : ''}
    <div style="margin-top:8px"><span class="sm mut">ข้อความที่จะลงช่อง “วินิจฉัยโดยแพทย์” ใน Excel</span><div class="preview" id="pv">${esc(orderLines(p, o).join('\n'))}</div><div id="ow" style="margin-top:6px">${orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join('')}</div></div>
   </div>
   <div class="stick row" style="justify-content:flex-end">
@@ -985,6 +1115,7 @@ function orderWarn(p, o) {
   return W;
 }
 function refreshPv() { const p = D.by[cur], o = getOrd(cur); const el = $('#pv'); if (el) el.textContent = orderLines(p, o).join('\n'); const w = $('#ow'); if (w) w.innerHTML = orderWarn(p, o).map(t => `<div class="alert red">⚠ ${esc(t)}</div>`).join(''); markDirty(); }
+function unRaw() { const o = getOrd(cur); delete o.raw; markDirty(); renderPatient(); }
 function setO(k, v) { getOrd(cur)[k] = v; refreshPv(); }
 function setPlan(k, v) { getOrd(cur).plan[k] = v; refreshPv(); if (k === 'rem') { renderNav(); renderList(); } }
 function addDx(t) { const o = getOrd(cur); o.dx = o.dx ? (o.dx.includes(t) ? o.dx : o.dx.replace(/[,\s]+$/, '') + ', ' + t) : t; $('#oDx').value = o.dx; refreshPv(); }
@@ -1112,7 +1243,7 @@ function unitTable(all, names) {
    ${names.map((u, i) => row(`<a href="#" onclick="setDashUnit(${i});return false">${esc(u)}</a>`, all.filter(p => unitOf(p) === u))).join('')}${row('<b>รวม</b>', all)}</table></div>`;
 }
 // วันเริ่มปีงบประมาณของข้อมูลชุดนี้
-const fyStart = () => { const d = D.latest || todayStr(); return `${+d.slice(5, 7) >= 10 ? +d.slice(0, 4) : +d.slice(0, 4) - 1}-10-01`; };
+const fyStart = () => { const d = D.latest || isoLocal(new Date()); return `${+d.slice(5, 7) >= 10 ? +d.slice(0, 4) : +d.slice(0, 4) - 1}-10-01`; };
 function renderDash() {
   const all = D.list.filter(p => !p.hxOnly), names = dashUnits();
   if (!names.includes(dashUnit)) dashUnit = '';
@@ -1162,7 +1293,8 @@ function renderExport() {
   </div>
   <div class="card" style="margin-top:12px"><h3>สำรองงาน / ย้ายเครื่อง</h3>
    <p class="sm mut">ไฟล์สำรองถูกเข้ารหัสด้วยรหัสผ่านเดียวกับที่ใช้ปลดล็อก เปิดได้เฉพาะในระบบนี้</p>
-   <button onclick="backupVault()">💾 ดาวน์โหลดไฟล์สำรอง (.rkvault)</button></div></div>`;
+   <button onclick="backupVault()">💾 ดาวน์โหลดไฟล์สำรอง (.rkvault)</button> <span class="sm ${S.lastBackup ? 'mut' : 'v-red'}">${S.lastBackup ? 'สำรองล่าสุด ' + esc(thDate(isoLocal(new Date(S.lastBackup)))) : 'ยังไม่เคยสำรอง'}</span>
+   <p class="sm mut" style="margin-bottom:0">ถ้าลืมรหัสผ่าน ไฟล์สำรองจะเปิดไม่ได้ — เก็บไฟล์ Excel ที่ส่งออกไว้ด้วย นำกลับเข้าได้ที่หน้า นำเข้าข้อมูล ช่อง 3)</p></div></div>`;
 }
 async function exportRpst(fid) {
   const f = S.files.find(x => x.id === fid); if (!f) return;
@@ -1191,6 +1323,7 @@ async function exportRpst(fid) {
       if (lines.length) {
         const dc = docColOf(ws, s), ref = s.docCol == null ? (s.cols.meds ?? null) : null;
         const nrow = s.row1 - s.row0 + 1;
+        if (f.exp) for (let r = s.row0; r <= s.row1; r++) ws.getCell(r + 1, dc + 1).value = null;   // ไฟล์ผลอ่านเดิม: ล้างข้อความเก่าก่อนเขียนใหม่
         const parts = lines.length <= nrow ? lines : [...lines.slice(0, nrow - 1), lines.slice(nrow - 1).join(' / ')];
         parts.forEach((t, i) => { const c = ws.getCell(s.row0 + 1 + i, dc + 1); c.value = t; const sty = JSON.parse(JSON.stringify((ref != null ? ws.getCell(s.row0 + 1 + i, ref + 1).style : c.style) || {})); sty.font = {...(sty.font || {}), color: {argb: 'FF0D3B8C'}}; sty.alignment = {...(sty.alignment || {}), wrapText: false, vertical: 'top'}; c.style = sty; });
         nWrote++;
@@ -1221,6 +1354,7 @@ async function exportRpst(fid) {
   sh.addRow([]); sh.addRow(['', '', `อ่านผลโดย ${S.settings.reader || '................'}  วันที่ ${new Date().toLocaleDateString('th-TH')}`]);
   const buf = await wb.xlsx.writeBuffer();
   download(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), f.name.replace(/\.xlsx$/i, '') + `_ผลอ่านแพทย์_${todayStr()}.xlsx`);
+  if (!S.lastBackup || Date.now() - Date.parse(S.lastBackup) > 7 * 864e5) setTimeout(() => { if (confirm('ส่งออกแล้ว\n\nดาวน์โหลดไฟล์สำรอง (.rkvault) เก็บไว้ด้วยไหม?\nใช้ย้ายเครื่องหรือเปลี่ยนที่อยู่เว็บได้ (ต้องจำรหัสผ่าน)\nส่วนไฟล์ Excel ที่ส่งออกนี้ นำกลับเข้าได้ที่หน้า นำเข้าข้อมูล ช่อง 3)')) backupVault(); }, 400);
   toast(`ส่งออกแล้ว: เขียนคำสั่งแพทย์ ${nWrote} ราย · แก้ค่า lab ${nFix} ช่อง${nNewCol ? ` · เพิ่มคอลัมน์ "แผนการรักษาโดยแพทย์" ${nNewCol} ชีต` : ''}`, 3500);
 }
 async function exportRem() {
