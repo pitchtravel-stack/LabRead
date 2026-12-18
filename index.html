@@ -188,7 +188,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.19 (prototype) · 18 ธ.ค. 2569';
+const VERSION = 'v0.1.20 (prototype) · 18 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -298,7 +298,7 @@ function normDate(v) {   // → YYYY-MM-DD (ค.ศ.) ถ้าอ่านไ�
 const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const thDate = s => { const m = str(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]} ${TH_MON[+m[2] - 1]} ${String(+m[1] + 543).slice(-2)}` : str(s); };
 // บันทึก รพ.สต. ที่หมายถึง "ไม่มาตรวจ/ไม่ได้เจาะเลือด" รวมเสียชีวิต/ติดเตียง
-const ABSENT = /ไม่มา|ไม่ได้มา|ขาดนัด|ผิดนัด|ไม่ได้เจาะ|ไม่เจาะ|ไม่สะดวก(มา|เจาะ|ตรวจ)?|ติดธุระ|ติดภารกิจ|ไปทำงาน|ทำงานต่างจังหวัด|อยู่ต่างจังหวัด|ไปต่างจังหวัด|ไม่อยู่(บ้าน|ในพื้นที่)?|ไม่พบตัว|ตามไม่ได้|ติดต่อไม่ได้|ย้าย(ที่อยู่|ออก|ไป)?|เสียชีวิต|ถึงแก่กรรม|ติดเตียง/;
+const ABSENT = /ไม่มา|ไม่ได้มา|ขาดนัด|ผิดนัด|ไม่ได้เจาะ|ไม่เจาะ|เจาะไม่ได้|เจาะเลือดไม่ได้|เจาะไม่ออก|ไม่สะดวก(มา|เจาะ|ตรวจ)?|ติดธุระ|ติดภารกิจ|ไปทำงาน|ทำงานต่างจังหวัด|อยู่ต่างจังหวัด|ไปต่างจังหวัด|ไม่อยู่(บ้าน|ในพื้นที่)?|ไม่พบตัว|ตามไม่ได้|ติดต่อไม่ได้|ย้าย(ที่อยู่|ออก|ไป)?|เสียชีวิต|ถึงแก่กรรม|ติดเตียง/;
 const isAbsent = p => p.notes.some(n => ABSENT.test(n));
 function num(v) { if (v == null || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v).replace(/,/g, '').trim(); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; }
 const digits = v => str(v).replace(/\D/g, '');
@@ -422,7 +422,7 @@ function parseRpstFile(fileRec) {
     }
     const title = aoa.slice(0, h).map(r => (r || []).map(str).join(' ')).join(' ');
     const dx = /เบาหวาน|\bdm\b/i.test(sn) ? 'DM' : /ความดัน|\bht\b/i.test(sn) ? 'HT' : (/เบาหวาน/.test(title) ? 'DM' : 'HT');
-    const unit = (title.match(/(?:โรงพยาบาลส่งเสริมสุขภาพตำบล|รพ\.สต\.)\s*([^\s]+)/) || [])[1] || '';
+    const unit = (title.match(/(?:โรงพยาบาลส่งเสริมสุขภาพตำบล|รพ\.สต\.)[\s.…]*([^\s.…]+)/) || [])[1] || '';   // ตัดจุดไข่ปลา "………บ้านไทรพร้าว……"
     const moo = (title.match(/หมู่ที่[.\s]*(\d+)/) || [])[1] || '';
     const sheetInfo = {name: sn, dx, cols: cm, unit, moo, header: h, count: 0, medAuto, nDrug: cm.meds != null ? drugScore(cm.meds) : 0, maxc: wmax};
     out.sheets.push(sheetInfo);
@@ -433,7 +433,7 @@ function parseRpstFile(fileRec) {
       // แถวของผู้ป่วยรายนี้: ถึงก่อนรายถัดไป ข้ามหัวตารางซ้ำ (ยาต่อข้ามหน้า) ไม่เกิน 12 แถวข้อมูล
       const nx = starts[i + 1] ?? aoa.length, rows = [r0];
       for (let r = r0 + 1; r < nx && rows.length < 12; r++) if (!isHdr(r)) rows.push(r);
-      while (rows.length > 1 && !(aoa[rows[rows.length - 1]] || []).some(v => str(v))) rows.pop();
+      while (rows.length > 1 && !(aoa[rows[rows.length - 1]] || []).some((v, c) => c !== cm.seq && str(v))) rows.pop();   // แถวท้ายที่มีแค่เลขลำดับค้าง = ว่าง
       const r1 = rows[rows.length - 1];
       const rec = {fileId: fileRec.id, sheet: sn, dx, unit, moo, row0: r0, row1: r1, rows, docCol: cm.doc, cols: cm, hdr: h, wmax,
         cid: digits(cell(r0, 'cid')), hn: str(cell(r0, 'hn')), name: str(cell(r0, 'name')).replace(/\s+/g, ' '),
@@ -827,7 +827,7 @@ function migrate() {   // v0.1.7: ค่า 'ส่งเข้าโปรแ�
     if (r.dec === 'ส่งเข้าโปรแกรม' || r.dec === 'ไม่ส่ง') { const o = S.orders[k] || (S.orders[k] = {status: 'pending', dx: '', meds: {}, add: [], plan: {rpst: true, ref: false, rem: false, labfu: ''}, note: ''}); o.plan = o.plan || {}; o.plan.rem = r.dec === 'ส่งเข้าโปรแกรม'; r.dec = ''; }
   }
 }
-const hasChange = (p, o) => o && (o.add.some(a => str(a)) || Object.values(o.meds).some(x => x.a && x.a !== 'keep'));
+const hasChange = (p, o) => o && (o.add.some(a => str(a)) || Object.values(o.meds).some(x => x.a && x.a !== 'keep') || !!o.xchg?.length);
 
 /* ---------------- navigation ---------------- */
 const PAGES = [
@@ -871,7 +871,7 @@ function renderImport() {
    </div>
   </div>
   <div class="card" style="max-width:1100px;margin-top:12px"><h3>3) นำเข้าผลอ่านเดิม (ไฟล์ Excel ที่ส่งออกจากระบบนี้)</h3>
-   <p class="sm mut" style="margin-top:0">ใช้เมื่อข้อมูลในเบราว์เซอร์หาย/ลืมรหัส · เลือกไฟล์ “…_ผลอ่านแพทย์_….xlsx” (ใช้แทนไฟล์ รพ.สต. ต้นฉบับได้เลย) และไฟล์ “DM_remission_….xlsx” ได้หลายไฟล์พร้อมกัน<br>
+   <p class="sm mut" style="margin-top:0">ใช้เมื่อข้อมูลในเบราว์เซอร์หาย/ลืมรหัส หรือเก็บสถิติไฟล์ที่อ่านและส่ง รพ.สต. ไปแล้ว · เลือกไฟล์ “…_ผลอ่านแพทย์_….xlsx” (ใช้แทนไฟล์ รพ.สต. ต้นฉบับได้เลย แม้ลบชีต “รายการปรับยา” ออกแล้ว) และไฟล์ “DM_remission_….xlsx” ได้หลายไฟล์พร้อมกัน<br>
    ระบบนำคำสั่งแพทย์ในช่อง “วินิจฉัยโดยแพทย์” กลับมาเป็นสถานะ <b>อ่านแล้ว</b> · กลุ่มโรคที่แพทย์แก้ · รายที่แพทย์ติ๊ก DM remission · ค่า lab ในตารางใช้เฉพาะรายที่ไม่มีไฟล์ HosXP<br>
    รายที่อ่านแล้วในงานปัจจุบัน <b>ไม่ถูกทับ</b> · จับคู่ผู้ป่วยด้วยเลขบัตร/HN แบบเดียวกับไฟล์ รพ.สต. · ประมวลผลในเครื่องนี้เท่านั้น</p>
    <label class="drop" style="display:block;cursor:pointer">📂 เลือกไฟล์ผลอ่านเดิม .xlsx
@@ -910,15 +910,19 @@ const linesOf = t => str(t).split('\n').flatMap(l => l.split(' / ')).map(str).fi
 function parseOldOrder(p, txt, nrow) {   // ถอดข้อความที่ orderLines() เขียนไว้ กลับเป็นช่องคำสั่งแพทย์
   const o = {status: 'done', dx: '', meds: {}, add: [], plan: {rpst: false, ref: false, rem: false, labfu: ''}, note: '', readAt: null, by: '', impAt: new Date().toISOString()};
   const short = p.meds.map(m => m.replace(/\s*\(\s*(\d)/, '($1').replace(/\s+/g, ' ')), rest = [];
+  const loose = t => str(t).toLowerCase().replace(/[\s.]/g, ''), LS = short.map(loose);
+  const mi = t => { const i = short.indexOf(t); return i >= 0 ? i : LS.indexOf(loose(t)); };   // จับคู่ยาเดิมแบบไม่สนช่องว่าง/จุด (แพทย์แก้ข้อความเอง)
   const AR = {'↑': 'inc', '↓': 'dec', '⇄': 'chg'};
   const planPart = t => t === 'รับยาต่อ รพ.สต.' || t === 'ส่งพบแพทย์ รพ.' || t === 'เข้าโปรแกรม DM remission' || /^F\/U .+ ที่ รพ\.$/.test(t);
   for (const l of linesOf(txt)) {
     let m;
     if ((m = l.match(/^Dx:\s*(.*)$/))) o.dx = m[1];
     else if (l === 'ยาเดิม' || /^คงเดิม: /.test(l)) { /* ยาที่ไม่ได้ระบุการเปลี่ยน = คงเดิมอยู่แล้ว */ }
-    else if ((m = l.match(/^✕ หยุด (.+)$/)) && short.includes(m[1])) o.meds[short.indexOf(m[1])] = {a: 'stop'};
-    else if ((m = l.match(/^([↑↓⇄]) (.+?) → (.*)$/)) && short.includes(m[2])) o.meds[short.indexOf(m[2])] = {a: AR[m[1]], t: m[3] === '(ระบุ)' ? '' : m[3]};
-    else if ((m = l.match(/^\+ (.+)$/))) o.add.push(m[1]);
+    else if (/^[-–—.]+$/.test(l)) { /* ช่องว่าง "-" */ }
+    else if ((m = l.match(/^✕ หยุด (.+)$/)) && mi(m[1]) >= 0) o.meds[mi(m[1])] = {a: 'stop'};
+    else if ((m = l.match(/^([↑↓⇄]) (.+?) → (.*)$/)) && mi(m[2]) >= 0) o.meds[mi(m[2])] = {a: AR[m[1]], t: m[3] === '(ระบุ)' ? '' : m[3]};
+    else if (/^(✕ หยุด |[↑↓⇄] )/.test(l)) { (o.xchg = o.xchg || []).push(l); rest.push(l); }   // ปรับยาที่ไม่ตรงกับรายการยาที่อ่านได้ — ยังนับเป็น "มีปรับยา"
+    else if ((m = l.match(/^\+\s*(.+)$/))) o.add.push(m[1].trim());
     else if (l.split(' · ').every(planPart)) for (const t of l.split(' · ')) {
       if (t === 'รับยาต่อ รพ.สต.') o.plan.rpst = true; else if (t === 'ส่งพบแพทย์ รพ.') o.plan.ref = true;
       else if (t === 'เข้าโปรแกรม DM remission') o.plan.rem = true; else o.plan.labfu = t.replace(/^F\/U /, '').replace(/ ที่ รพ\.$/, '');
@@ -928,8 +932,17 @@ function parseOldOrder(p, txt, nrow) {   // ถอดข้อความที
   o.note = rest.join(' / ');
   // ตรวจย้อน: จัดบรรทัดแบบเดียวกับตอนส่งออก ถ้าไม่ตรงต้นฉบับ (เช่น คอลัมน์ยาอ่านต่างจากเดิม) ให้ใช้ข้อความเดิมตามต้นฉบับ
   const L = orderLines(p, o), fit = L.length <= nrow ? L : [...L.slice(0, nrow - 1), L.slice(nrow - 1).join(' / ')];
-  if (fit.join('\n') !== str(txt)) o.raw = str(txt);
+  const same = t => linesOf(t).filter(l => !/^[-–—.]+$/.test(l)).join('\n');   // เทียบเนื้อหา (ไม่สนการขึ้นบรรทัด / ช่อง "-")
+  if (fit.join('\n') !== str(txt) && (same(fit.join('\n')) !== same(txt) || o.xchg)) o.raw = str(txt);
   return o;
+}
+// ไฟล์ผลอ่านที่ลบชีต "รายการปรับยา" ออกแล้ว: ดูว่าช่อง "แผนการรักษาโดยแพทย์" มีคำสั่งแพทย์รูปแบบที่ระบบเขียนหรือไม่
+const ORDER_LINE = /^(Dx:|ยาเดิม$|คงเดิม: |✕ หยุด |[↑↓⇄] .+ → |\+ ?\S|รับยาต่อ รพ\.สต\.|ส่งพบแพทย์ รพ\.|เข้าโปรแกรม DM remission|F\/U .+ ที่ รพ\.)/;
+function readOrders(ab) {
+  try {
+    const res = parseRpstFile({id: '_probe', name: '', b64: b64e(ab)});
+    return res.recs.filter(r => linesOf(r.docText).some(l => ORDER_LINE.test(l) || l.split(' · ').some(t => ORDER_LINE.test(t)))).length;
+  } catch (e) { return 0; }
 }
 function findPt(hn, nm) {
   const L = D.list.filter(p => (hn && (hnEq(p.hn, hn) || hnEq(p.hxHn, hn))));
@@ -944,9 +957,10 @@ async function importOld(fl) {
     try { const ab = await f.arrayBuffer(); W.push({f, ab, wb: XLSX.read(ab, {type: 'array'})}); }
     catch (e) { log.push(`⚠ ${f.name}: เปิดไฟล์ไม่ได้`); }
   }
-  // 1) ไฟล์ รพ.สต. ที่ส่งออกแล้ว (มีชีต "รายการปรับยา")
+  // 1) ไฟล์ รพ.สต. ที่ส่งออกแล้ว (มีชีต "รายการปรับยา" หรือลบชีตนั้นแล้วแต่ช่องแผนการรักษาโดยแพทย์มีคำสั่งแพทย์)
+  for (const x of W) x.exp = x.wb.SheetNames.includes('รายการปรับยา') || (!x.wb.SheetNames.includes('DM remission') && readOrders(x.ab) > 0);
   const added = [];
-  for (const x of W.filter(x => x.wb.SheetNames.includes('รายการปรับยา'))) {
+  for (const x of W.filter(x => x.exp)) {
     if (S.files.some(g => g.name === x.f.name)) { log.push(`ข้าม ${x.f.name}: นำเข้าไว้แล้ว`); continue; }
     const rec = {id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: x.f.name, b64: b64e(x.ab), added: new Date().toISOString(), exp: true};
     S.files.push(rec); added.push({rec, wb: x.wb});
@@ -987,8 +1001,8 @@ async function importOld(fl) {
     }
     log.push(`✓ ${x.f.name}: DM remission ${n} ราย`);
   }
-  for (const x of W.filter(x => !x.wb.SheetNames.includes('รายการปรับยา') && !x.wb.SheetNames.includes('DM remission')))
-    log.push(`⚠ ${x.f.name}: ไม่ใช่ไฟล์ที่ส่งออกจากระบบนี้ (ไม่มีชีต “รายการปรับยา” หรือ “DM remission”) — ไฟล์ รพ.สต./HosXP ปกติ ให้นำเข้าที่ช่อง 1) หรือ 2)`);
+  for (const x of W.filter(x => !x.exp && !x.wb.SheetNames.includes('DM remission')))
+    log.push(`⚠ ${x.f.name}: ไม่พบคำสั่งแพทย์ในช่อง “แผนการรักษาโดยแพทย์/วินิจฉัยโดยแพทย์” — ไฟล์ รพ.สต./HosXP ปกติ ให้นำเข้าที่ช่อง 1) หรือ 2)`);
   const sum = [];
   if (nNew) sum.push(`นำผลอ่านกลับมา ${nNew} ราย (สถานะอ่านแล้ว)`);
   if (nKeep) sum.push(`ข้าม ${nKeep} ราย เพราะอ่านแล้วในงานปัจจุบัน`);
