@@ -188,7 +188,7 @@ header .ttl{font-weight:600;font-size:17px}
    - ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกนอกเครื่อง
    - งานที่บันทึกเก็บใน IndexedDB แบบเข้ารหัส AES-GCM (คีย์จาก PBKDF2 ของรหัสผ่าน)
    ===================================================================== */
-const VERSION = 'v0.1.17 (prototype) · 16 ธ.ค. 2569';
+const VERSION = 'v0.1.18 (prototype) · 18 ธ.ค. 2569';
 const IDLE_MIN = 15;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -599,10 +599,12 @@ function rebuild() {
     p.lab = p.lab || {}; p.lab.a1c = m.v; p.a1cDate = m.date; p.a1cOld = true; p.a1cByHand = true;
   }
   for (const p of hxOnly) { if (p.lab && (p.lab.a1c != null)) p.dx.add('DM'); if (!p.dx.size) p.dx.add('?'); }
-  const list = Object.values(P);
-  for (const p of list) { p.dxFile = [...p.dx].sort(); p.dx = dxOf(p); p.files = [...p.files]; derive(p); }
+  const all = Object.values(P);
+  for (const p of all) { p.dxFile = [...p.dx].sort(); p.dx = dxOf(p); p.files = [...p.files]; derive(p); }
+  const list = all.filter(p => !p.hxOnly);                                // HosXP only (ไม่อยู่ในบัญชี รพ.สต.) ไม่นับในยอดรวม — แยกไว้ใน D.hxOnly
   list.sort((a, b) => (a.src[0]?.fileId || 'z').localeCompare(b.src[0]?.fileId || 'z') || (a.src[0]?.sheet || '').localeCompare(b.src[0]?.sheet || '') || ((a.src[0]?.row0 ?? 1e9) - (b.src[0]?.row0 ?? 1e9)));
-  D = {list, by: Object.fromEntries(list.map(p => [p.key, p])), fileInfo, hxRows, hxOnly, latest};
+  hxOnly.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+  D = {list, all, by: Object.fromEntries(all.map(p => [p.key, p])), fileInfo, hxRows, hxOnly, latest};
 }
 
 /* ---------------- กลุ่มโรคที่แพทย์แก้ (รพ.สต. ใส่ผิดกลุ่ม) ---------------- */
@@ -674,7 +676,7 @@ function derive(p) {
   if (p.cidMis) A.push(['amb', p.cidMis + ' — รวมเป็นคนเดียวกันด้วย HN/ชื่อ']);
   if (!p.hxList) A.push(['red', 'ไม่พบผล lab ใน HosXP (ไม่มาเจาะ / ยังไม่ส่ง / CID ไม่ตรง)']);
   else if (p.match && p.match !== 'CID') A.push([p.hxOnly ? 'inf' : 'amb', `จับคู่ผล lab ด้วย${p.match} — HosXP: ${p.hxName} HN ${p.hxHn} โปรดตรวจสอบ`]);
-  if (p.hxOnly) A.push(['inf', 'มีผล lab ใน HosXP แต่ไม่พบในไฟล์ รพ.สต. (ไม่มีข้อมูลซักประวัติ/BP)']);
+  if (p.hxOnly) A.push(['inf', 'HosXP only: มีผล lab ใน HosXP แต่ไม่อยู่ในบัญชี รพ.สต. (อาจรับยาที่ รพ.) — ไม่นับในยอดรวม/ยอดคงค้าง']);
   if (p.labExp) A.push(['inf', 'ค่า lab มาจากไฟล์ผลอ่านเดิมที่นำเข้า (ไม่มีไฟล์ HosXP ของรายนี้ในงาน)']);
   if (p.cid && !p.cidOk) A.push(['inf', `เลขบัตรประชาชนในไฟล์ รพ.สต. (${p.cid}) ไม่ถูกต้องตามรูปแบบ`]);
   // BP
@@ -869,7 +871,7 @@ function renderImport() {
    <div class="grid" style="grid-template-columns:repeat(5,1fr)">
     ${stat('ผู้ป่วยทั้งหมด', D.list.length)}${stat('จับคู่ผล lab ได้', matched)}${stat('ไม่มีผล lab', noLab, 'var(--red)')}${stat('ไม่มา / เสียชีวิต / ติดเตียง', D.list.filter(isAbsent).length, 'var(--amb)')}${stat('จับคู่ไม่ใช่ CID (ตรวจสอบ)', notCid, 'var(--amb)')}${stat('lab รพ.สต. ≠ HosXP', disc, 'var(--amb)')}
    </div>
-   ${D.hxOnly.length ? `<p class="sm" style="margin-top:10px"><b>มีผล lab แต่ไม่อยู่ในไฟล์ รพ.สต. ${D.hxOnly.length} ราย</b> (อาจเป็นหมู่อื่น/ยังไม่ได้นำเข้าไฟล์) — แสดงในรายการอ่านผลด้วย ป้าย “HosXP only”</p>
+   ${D.hxOnly.length ? `<p class="sm" style="margin-top:10px"><b>มีผล lab แต่ไม่อยู่ในไฟล์ รพ.สต. ${D.hxOnly.length} ราย</b> (มักเป็นรายที่รับยา รพ. หรือหมู่อื่น) — <b>ไม่นับรวมในยอดผู้ป่วยทั้งหมด/ยอดคงค้าง</b> ดูได้ที่หน้าอ่านผล เลือกไฟล์ “HosXP only”</p>
    <div class="sm mut">${D.hxOnly.slice(0, 40).map(p => esc(p.name)).join(' · ')}${D.hxOnly.length > 40 ? ' …' : ''}</div>` : ''}
    ${notCid ? `<p class="sm" style="margin-top:10px"><b>จับคู่ด้วย HN/ชื่อ:</b> ${D.list.filter(p => p.lab && p.match && p.match !== 'CID' && !p.hxOnly).map(p => `${esc(p.name)} <span class="mut">(${esc(p.match)})</span>`).join(' · ')}</p>` : ''}
   </div>` : ''}
@@ -992,15 +994,15 @@ function rmFile(arr, id) { if (!confirm('ลบไฟล์นี้ออกจ
 
 /* ---------------- page: read ---------------- */
 function renderRead() {
-  const ff = $('#fFile'), opts = [['', 'ทุกไฟล์ รพ.สต.'], ...S.files.map(f => [f.id, f.name]), ['_hx', 'HosXP only']];
-  const keep = ff.value; ff.innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); ff.value = keep;
+  const ff = $('#fFile'), opts = [['', 'ทุกไฟล์ รพ.สต.'], ...S.files.map(f => [f.id, f.name]), ...(D.hxOnly.length ? [['_hx', `HosXP only — ไม่นับในยอด (${D.hxOnly.length})`]] : [])];
+  const keep = ff.value; ff.innerHTML = opts.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); ff.value = keep; if (ff.value !== keep) ff.value = '';
   renderList(); if (cur && D.by[cur]) renderPatient(); else if (D.list.length) pick(D.list[0].key);
 }
 function filtered() {
   const q = $('#q').value.trim().toLowerCase(), fs = $('#fStatus').value, fd = $('#fDx').value, ff = $('#fFile').value;
-  return D.list.filter(p => {
+  return (ff === '_hx' ? D.hxOnly : D.list).filter(p => {
     const o = S.orders[p.key];
-    if (ff === '_hx' ? !p.hxOnly : ff && !p.files.includes(ff)) return false;
+    if (ff !== '_hx' && ff && !p.files.includes(ff)) return false;
     if (fd && !p.dx.includes(fd)) return false;
     if (fs === 'pending' && o?.status === 'done') return false;
     if (fs === 'done' && o?.status !== 'done') return false;
@@ -1018,7 +1020,7 @@ function filtered() {
 }
 function renderList() {
   const L = filtered();
-  $('#listCount').textContent = `แสดง ${L.length} จาก ${D.list.length} ราย · อ่านแล้ว ${D.list.filter(p => S.orders[p.key]?.status === 'done').length}`;
+  $('#listCount').textContent = $('#fFile').value === '_hx' ? `HosXP only ${L.length} ราย (ไม่อยู่ในบัญชี รพ.สต. · ไม่นับในยอดรวม)` : `แสดง ${L.length} จาก ${D.list.length} ราย · อ่านแล้ว ${D.list.filter(p => S.orders[p.key]?.status === 'done').length}`;
   $('#items').innerHTML = L.map(p => {
     const o = S.orders[p.key], done = o?.status === 'done';
     return `<div class="pi ${p.key === cur ? 'on' : ''}" onclick="pick('${p.key}')"><div><span class="nm">${esc(p.name)}</span><br><span class="sm mut">HN ${esc(p.hxHn || p.hn)} · ${p.age ?? '–'} ปี${p.labDate ? ' · เจาะ ' + esc(thDate(p.labDate)) : ''}</span></div>
@@ -1384,7 +1386,7 @@ function renderSet() {
    <div class="row" style="margin-top:10px"><button onclick="backupVault()">💾 สำรองข้อมูล (เข้ารหัส)</button><button onclick="changePw()">เปลี่ยนรหัสผ่าน</button><button onclick="wipeAll()" style="color:var(--red)">🗑 ลบข้อมูลทั้งหมดในเครื่องนี้</button></div></div>
   <div class="card" style="grid-column:1/-1"><h3>หมายเหตุเกณฑ์ทางคลินิกที่ใช้แจ้งเตือน</h3><div class="sm mut">BP เป้า &lt;140/90 (DM &lt;130/80 ถ้าทนได้) · HbA1c &lt;7% · FBS DM 80–130 · LDL DM &lt;100 · eGFR จัด stage ตาม KDIGO · Metformin: eGFR 30–44 ไม่เกิน 1,000 มก./วัน, &lt;30 หยุด · ผู้ไม่เป็น DM: FBS ≥126 สงสัย DM, 100–125 IFG · Thai CV risk ใช้สูตร Rama-EGAT (เอว/ส่วนสูง เมื่อไม่มี TC) อายุ ≥35 ปี (อายุ >70 คำนวณที่ 70) · ระดับ: <10 ต่ำ, 10–19 ปานกลาง, 20–29 สูง, 30–39 สูงมาก, ≥40 สูงอันตราย — ค่า ≥30% รายงานเป็นช่วง · เทียบสูตรกับเว็บ Thai CV risk score ของรามาธิบดีเมื่อ 10 ธ.ค. 2569 · ไม่ใช้กับผู้ที่เป็นโรคหัวใจ/หลอดเลือดแล้ว</div></div></div>`;
 }
-function setSet(k, v) { S.settings[k] = v; for (const p of D.list) derive(p); markDirty(); renderNav(); }
+function setSet(k, v) { S.settings[k] = v; for (const p of D.all) derive(p); markDirty(); renderNav(); }
 async function changePw() {
   const a = prompt('รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)'); if (!a) return; if (a.length < 8) return alert('สั้นเกินไป');
   if (prompt('ยืนยันรหัสผ่านใหม่') !== a) return alert('ไม่ตรงกัน');
@@ -1424,6 +1426,7 @@ function loadDemo() {
     if (n % 9 !== 0) hx.push([n, new Date(2026, 10, 16), hn, cid, name, String(fbs), String(ldl), String(cr), String(eg), ua, 'negative', isDM ? 'Negative' : null, isDM ? String(a1c) : null, null]);
   };
   for (let i = 0; i < 12; i++) add(false, i); for (let i = 0; i < 10; i++) add(true, i);
+  for (let k = 1; k <= 3; k++) { const m = 100 + k; hx.push([m, new Date(2026, 10, 16), String(460000000 + m * 37), mkCid(m), `นาง${fn[m % fn.length]} ${ln[(m + 3) % ln.length]}`, String(110 + k * 9), '118', '0.9', '82', 'negative', 'negative', k === 1 ? 'Negative' : null, k === 1 ? '6.9' : null, null]); }   // HosXP only: รับยา รพ. ไม่อยู่ในบัญชี รพ.สต.
   const wb = XLSX.utils.book_new(); const s1 = XLSX.utils.aoa_to_sheet(ht), s2 = XLSX.utils.aoa_to_sheet(dm);
   s1['!merges'] = [{s: {r: 2, c: 9}, e: {r: 2, c: 10}}, {s: {r: 2, c: 12}, e: {r: 2, c: 18}}]; s2['!merges'] = [{s: {r: 2, c: 9}, e: {r: 2, c: 10}}, {s: {r: 2, c: 12}, e: {r: 2, c: 20}}];
   XLSX.utils.book_append_sheet(wb, s1, 'ม.9'); XLSX.utils.book_append_sheet(wb, s2, 'เบาหวานม.9');
